@@ -12,6 +12,7 @@ var state = {
   waParsedRows: [],
   depotCart: {},
   depotExpBuktiBase64: "",
+  depotKasLaci: 0,
   initialTabSelected: false
 };
 
@@ -1367,9 +1368,11 @@ function renderDepotSection() {
   if (setorInput && (!setorInput.value || Number(setorInput.value) === 0) && saldoKasLaci > 0) {
     setorInput.value = saldoKasLaci;
   }
+  state.depotKasLaci = saldoKasLaci;
 
   renderDepotProducts();
   renderDepotCart();
+  checkDepotExpenseBalance();
 }
 
 function toggleDepotExtra() {
@@ -1536,25 +1539,57 @@ async function submitDepotSale() {
     showToast(err.message);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Simpan Penjualan';
+    btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Simpan';
   }
 }
 
-function pickDepotExpenseCat(btnEl, cat, defaultKet) {
+function pickDepotExpenseCat(btnEl, cat, defaultKet, isCustom, skipFocus) {
   document.querySelectorAll("#depotExpenseChips .pos-chip").forEach(function(c) {
     c.classList.remove("active");
   });
   btnEl.classList.add("active");
   document.getElementById("depotExpKategori").value = cat;
-  if (defaultKet) {
-    document.getElementById("depotExpKet").value = defaultKet;
+  document.getElementById("wrapDepotExpKategori").classList.toggle("hidden", !isCustom);
+
+  var ketEl = document.getElementById("depotExpKet");
+  var nomEl = document.getElementById("depotExpNominal");
+  if (isCustom) {
+    ketEl.value = "";
+    if (!skipFocus) ketEl.focus();
+  } else {
+    ketEl.value = defaultKet || "";
+    if (!skipFocus) nomEl.focus();
   }
+}
+
+function setDepotExpAmt(amount) {
+  document.getElementById("depotExpNominal").value = amount;
+  checkDepotExpenseBalance();
+}
+
+function checkDepotExpenseBalance() {
+  var warnEl = document.getElementById("depotExpSaldoWarn");
+  if (!warnEl) return;
+  var sumber = document.getElementById("depotExpSumber").value;
+  var nom = Number(document.getElementById("depotExpNominal").value || 0);
+  if (sumber === "Kas Tunai Depot" && nom > 0 && nom > state.depotKasLaci) {
+    warnEl.textContent = "Info: Kas Laci saat ini " + formatRp(state.depotKasLaci) + " (tetap bisa disimpan).";
+    warnEl.classList.remove("hidden");
+  } else {
+    warnEl.classList.add("hidden");
+  }
+}
+
+function clearDepotBukti() {
+  state.depotExpBuktiBase64 = "";
+  document.getElementById("depotExpBukti").value = "";
+  document.getElementById("depotExpPreviewWrap").classList.add("hidden");
 }
 
 function previewDepotBukti(input) {
   var file = input.files && input.files[0];
   if (!file) {
-    state.depotExpBuktiBase64 = "";
+    clearDepotBukti();
     return;
   }
   var reader = new FileReader();
@@ -1568,6 +1603,8 @@ function previewDepotBukti(input) {
       canvas.height = Math.round(tempImg.height * scale);
       canvas.getContext("2d").drawImage(tempImg, 0, 0, canvas.width, canvas.height);
       state.depotExpBuktiBase64 = canvas.toDataURL("image/jpeg", 0.72);
+      document.getElementById("depotExpPreviewImg").src = state.depotExpBuktiBase64;
+      document.getElementById("depotExpPreviewWrap").classList.remove("hidden");
     };
     tempImg.src = ev.target.result;
   };
@@ -1587,7 +1624,7 @@ async function submitDepotExpense(e) {
         jenis: "Pengeluaran",
         unit: "Depot Air",
         kategori: document.getElementById("depotExpKategori").value.trim(),
-        dompet_sumber: "Kas Tunai Depot",
+        dompet_sumber: document.getElementById("depotExpSumber").value,
         dompet_tujuan: "",
         nominal: Number(document.getElementById("depotExpNominal").value),
         keterangan: document.getElementById("depotExpKet").value.trim(),
@@ -1597,14 +1634,15 @@ async function submitDepotExpense(e) {
     });
     showToast("Pengeluaran Depot tersimpan!");
     document.getElementById("depotExpNominal").value = "";
-    document.getElementById("depotExpBukti").value = "";
-    state.depotExpBuktiBase64 = "";
+    clearDepotBukti();
+    var firstChip = document.querySelector("#depotExpenseChips .pos-chip");
+    if (firstChip) pickDepotExpenseCat(firstChip, "BBM & Transport", "Beli bensin pickup", false, true);
     await loadDashboard();
   } catch (err) {
     showToast(err.message);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pengeluaran Depot';
+    btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pengeluaran';
   }
 }
 

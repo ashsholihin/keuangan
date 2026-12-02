@@ -593,6 +593,35 @@ th {
   color: #991b1b;
 }
 
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pos-amt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pos-amt-chip {
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text);
+  touch-action: manipulation;
+}
+
+.pos-amt-chip:active {
+  background: #e2e8f0;
+}
+
 /* Mobile-Friendly Layout & Bottom Nav */
 @media screen and (max-width: 768px) {
   .auth-card {
