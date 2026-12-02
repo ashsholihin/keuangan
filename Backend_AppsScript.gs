@@ -370,7 +370,8 @@ function doPost(e) {
     if (action === "addTransaksi") {
       var p = body.payload || {};
       var nominal = Number(p.nominal);
-      if (!p.tanggal || !p.jenis || !nominal || nominal <= 0) {
+      var isGratis = p.jenis === "Pemasukan" && String(p.kategori || "").toLowerCase().indexOf("gratis") !== -1;
+      if (!p.tanggal || !p.jenis || isNaN(nominal) || (!isGratis && nominal <= 0) || (isGratis && nominal < 0)) {
         return jsonResponse({ ok: false, error: "Tanggal, jenis, dan nominal (> 0) wajib diisi." });
       }
 
@@ -435,7 +436,8 @@ function doPost(e) {
       for (var b = 0; b < items.length; b++) {
         var it = items[b];
         var nom = Number(it.nominal);
-        if (!it.tanggal || !it.jenis || !nom || nom <= 0) continue;
+        var isGratisItem = it.jenis === "Pemasukan" && String(it.kategori || "").toLowerCase().indexOf("gratis") !== -1;
+        if (!it.tanggal || !it.jenis || isNaN(nom) || (!isGratisItem && nom <= 0) || (isGratisItem && nom < 0)) continue;
 
         var uItem = authUser.role === "bendahara" ? (it.unit || "Depot Air") : authUser.unit;
         var sDom = it.dompet_sumber || "";

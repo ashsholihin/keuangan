@@ -9,7 +9,10 @@ var state = {
   units: [],
   currentJenis: "Pemasukan",
   buktiBase64: "",
-  waParsedRows: []
+  waParsedRows: [],
+  depotCart: {},
+  depotExpBuktiBase64: "",
+  initialTabSelected: false
 };
 
 function getGasUrl() {
@@ -151,6 +154,7 @@ function logout() {
   sessionStorage.removeItem("yayasan_auth");
   state.auth = null;
   state.user = null;
+  state.initialTabSelected = false;
   document.getElementById("appScreen").classList.add("hidden");
   document.getElementById("authScreen").classList.remove("hidden");
   document.getElementById("loginPin").value = "";
@@ -179,13 +183,28 @@ async function loadDashboard() {
       state.user.nama + " (" + (state.user.role === "bendahara" ? "Bendahara Umum" : "PJ " + state.user.unit) + ")";
 
     var isBendahara = state.user.role === "bendahara";
+    var isDepotOrBendahara = isBendahara || state.user.unit === "Depot Air";
     document.querySelectorAll(".bendahara-only").forEach(function(el) {
       el.classList.toggle("hidden", !isBendahara);
+    });
+    document.querySelectorAll(".depot-only").forEach(function(el) {
+      el.classList.toggle("hidden", !isDepotOrBendahara);
     });
     document.getElementById("pjPendingHint").classList.toggle("hidden", isBendahara);
 
     populateSelects();
     renderAll();
+
+    if (!state.initialTabSelected) {
+      state.initialTabSelected = true;
+      if (state.user.unit === "Depot Air") {
+        var depotTabBtn = document.querySelector('[data-tab="tabKasirDepot"]');
+        switchTab("tabKasirDepot", depotTabBtn);
+      } else {
+        var sumTabBtn = document.querySelector('[data-tab="tabRingkasan"]');
+        switchTab("tabRingkasan", sumTabBtn);
+      }
+    }
   } catch (err) {
     showToast(err.message);
     if (err.message.toLowerCase().indexOf("sesi") !== -1) {
@@ -415,6 +434,9 @@ function renderAll() {
 
   renderRingkasan();
   renderRiwayat();
+  if (state.user.role === "bendahara" || state.user.unit === "Depot Air") {
+    renderDepotSection();
+  }
   if (state.user.role === "bendahara") {
     renderPenerima();
     renderSettings();
@@ -1021,5 +1043,423 @@ async function submitWaBatch() {
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Semua ke Google Sheets';
+  }
+}
+
+// =========================
+// KASIR DEPOT (ASH SHALIHIN WATER)
+// =========================
+var DEPOT_PRODUCTS = [
+  { id: "personal", name: "Galon Personal", price: 7000, icon: "fa-bottle-water", kategori: "Penjualan Galon Personal", unitLabel: "galon" },
+  { id: "agen", name: "Galon Agen", price: 6000, icon: "fa-truck-fast", kategori: "Penjualan Galon Agen", unitLabel: "galon" },
+  { id: "jerigen", name: "Jerigen Eceran", price: 3000, icon: "fa-jug-detergent", kategori: "Penjualan Air Masak (Jerigen)", unitLabel: "jerigen" },
+  { id: "paket3", name: "Paket 3 Jerigen", price: 10000, icon: "fa-boxes-stacked", kategori: "Penjualan Air Masak (Jerigen)", unitLabel: "paket (3 jerigen)" },
+  { id: "kecil", name: "Galon Kecil", price: 5000, icon: "fa-glass-water", kategori: "Penjualan Galon Kecil", unitLabel: "galon kecil" },
+  { id: "gratis", name: "Gratis Pengisian", price: 0, icon: "fa-hand-holding-heart", kategori: "Gratis Pengisian Depot", unitLabel: "galon gratis" }
+];
+
+function setDepotMode(mode) {
+  document.getElementById("posModeJual").classList.toggle("active", mode === "jual");
+  document.getElementById("posModeKeluar").classList.toggle("active", mode === "keluar");
+  document.getElementById("posModeSetor").classList.toggle("active", mode === "setor");
+  document.getElementById("depotPaneJual").classList.toggle("hidden", mode !== "jual");
+  document.getElementById("depotPaneKeluar").classList.toggle("hidden", mode !== "keluar");
+  document.getElementById("depotPaneSetor").classList.toggle("hidden", mode !== "setor");
+}
+
+function renderDepotSection() {
+  var today = todayISO();
+  var expDateEl = document.getElementById("depotExpTanggal");
+  if (expDateEl && !expDateEl.value) expDateEl.value = today;
+  var waMonthEl = document.getElementById("depotWaMonth");
+  if (waMonthEl && !waMonthEl.value) waMonthEl.value = currentMonthISO();
+
+  var depotTrx = state.transaksi.filter(function(t) {
+    return t.unit === "Depot Air" && t.status !== "Ditolak";
+  });
+
+  var masukToday = 0;
+  var keluarToday = 0;
+  var pendingToday = 0;
+  depotTrx.forEach(function(t) {
+    if (String(t.tanggal) === today) {
+      var nom = Number(t.nominal || 0);
+      if (t.jenis === "Pemasukan") masukToday += nom;
+      else if (t.jenis === "Pengeluaran") keluarToday += nom;
+      if (t.status === "Pending") pendingToday++;
+    }
+  });
+
+  // Saldo Kas Tunai Depot (Disetujui + Pending agar kasir langsung lihat uang laci)
+  var dompetDepot = state.dompet.find(function(d) { return d.nama_dompet === "Kas Tunai Depot"; });
+  var saldoKasLaci = dompetDepot ? Number(dompetDepot.saldo_awal || 0) : 0;
+  var saldoKasResmi = saldoKasLaci;
+  state.transaksi.forEach(function(t) {
+    if (t.status === "Ditolak") return;
+    var nom = Number(t.nominal || 0);
+    if (t.dompet_tujuan === "Kas Tunai Depot") {
+      saldoKasLaci += nom;
+      if (t.status === "Disetujui") saldoKasResmi += nom;
+    }
+    if (t.dompet_sumber === "Kas Tunai Depot") {
+      saldoKasLaci -= nom;
+      if (t.status === "Disetujui") saldoKasResmi -= nom;
+    }
+  });
+
+  document.getElementById("depotSummaryCards").innerHTML =
+    '<div class="stat-card">' +
+      '<div class="stat-label">Masuk Hari Ini</div>' +
+      '<div class="stat-value text-green">' + formatRp(masukToday) + "</div>" +
+      '<div class="stat-sub">' + (pendingToday ? pendingToday + " belum verifikasi" : "Hari " + today) + "</div>" +
+    "</div>" +
+    '<div class="stat-card">' +
+      '<div class="stat-label">Keluar Hari Ini</div>' +
+      '<div class="stat-value text-red">' + formatRp(keluarToday) + "</div>" +
+      '<div class="stat-sub">Belanja operasional</div>' +
+    "</div>" +
+    '<div class="stat-card">' +
+      '<div class="stat-label">Kas Tunai Depot</div>' +
+      '<div class="stat-value text-blue">' + formatRp(saldoKasLaci) + "</div>" +
+      '<div class="stat-sub">Sah: ' + formatRp(saldoKasResmi) + "</div>" +
+    "</div>";
+
+  var setorInput = document.getElementById("depotSetorNominal");
+  if (setorInput && (!setorInput.value || Number(setorInput.value) === 0) && saldoKasLaci > 0) {
+    setorInput.value = saldoKasLaci;
+  }
+
+  renderDepotProducts();
+  renderDepotCart();
+}
+
+function renderDepotProducts() {
+  var html = "";
+  DEPOT_PRODUCTS.forEach(function(p) {
+    var qty = state.depotCart[p.id] ? state.depotCart[p.id].qty : 0;
+    html +=
+      '<button type="button" class="pos-item' + (qty > 0 ? " has-qty" : "") + '" onclick="addDepotItem(\'' + p.id + '\')">' +
+        (qty > 0 ? '<span class="pos-item-badge">' + qty + "x</span>" : "") +
+        '<div class="pos-item-icon"><i class="fa-solid ' + p.icon + '"></i></div>' +
+        '<div class="pos-item-name">' + escapeHtml(p.name) + "</div>" +
+        '<div class="pos-item-price">' + (p.price === 0 ? "Rp 0 (Gratis)" : formatRp(p.price)) + "</div>" +
+      "</button>";
+  });
+  document.getElementById("depotProductGrid").innerHTML = html;
+}
+
+function addDepotItem(prodId) {
+  var prod = DEPOT_PRODUCTS.find(function(p) { return p.id === prodId; });
+  if (!prod) return;
+  if (!state.depotCart[prodId]) {
+    state.depotCart[prodId] = { qty: 0, price: prod.price };
+  }
+  state.depotCart[prodId].qty += 1;
+  renderDepotProducts();
+  renderDepotCart();
+}
+
+function changeDepotQty(prodId, delta) {
+  if (!state.depotCart[prodId]) return;
+  state.depotCart[prodId].qty += delta;
+  if (state.depotCart[prodId].qty <= 0) {
+    delete state.depotCart[prodId];
+  }
+  renderDepotProducts();
+  renderDepotCart();
+}
+
+function updateDepotItemPrice(prodId, newPrice) {
+  if (!state.depotCart[prodId]) return;
+  state.depotCart[prodId].price = Math.max(0, Number(newPrice || 0));
+  renderDepotCart();
+}
+
+function clearDepotCart() {
+  state.depotCart = {};
+  document.getElementById("depotTip").value = 0;
+  document.getElementById("depotBuyer").value = "";
+  renderDepotProducts();
+  renderDepotCart();
+}
+
+function renderDepotCart() {
+  var keys = Object.keys(state.depotCart);
+  var listEl = document.getElementById("depotCartList");
+  var tip = Math.max(0, Number(document.getElementById("depotTip").value || 0));
+
+  if (!keys.length) {
+    listEl.innerHTML = '<div style="color:var(--muted);">Ketuk produk air di atas untuk mulai mencatat penjualan.</div>';
+    document.getElementById("depotTotalText").textContent = formatRp(tip);
+    return;
+  }
+
+  var subtotal = 0;
+  var html = "";
+  keys.forEach(function(k) {
+    var prod = DEPOT_PRODUCTS.find(function(p) { return p.id === k; });
+    var item = state.depotCart[k];
+    var lineSum = item.qty * item.price;
+    subtotal += lineSum;
+
+    html +=
+      '<div class="pos-cart-row">' +
+        '<div>' +
+          '<strong>' + escapeHtml(prod.name) + "</strong>" +
+          '<div style="font-size:12px; color:var(--muted);">' + formatRp(item.price) + " &times; " + item.qty + " = <strong>" + formatRp(lineSum) + "</strong></div>" +
+        "</div>" +
+        '<div class="pos-qty-ctrl">' +
+          '<button type="button" class="pos-qty-btn" onclick="changeDepotQty(\'' + k + '\', -1)">-</button>' +
+          '<span style="min-width:24px; text-align:center; font-weight:700;">' + item.qty + "</span>" +
+          '<button type="button" class="pos-qty-btn" onclick="changeDepotQty(\'' + k + '\', 1)">+</button>' +
+        "</div>" +
+      "</div>";
+  });
+
+  listEl.innerHTML = html;
+  document.getElementById("depotTotalText").textContent = formatRp(subtotal + tip);
+}
+
+async function submitDepotSale() {
+  var keys = Object.keys(state.depotCart);
+  if (!keys.length) {
+    showToast("Pilih minimal 1 produk galon/jerigen.");
+    return;
+  }
+
+  var tip = Math.max(0, Number(document.getElementById("depotTip").value || 0));
+  var payTo = document.getElementById("depotPayMethod").value;
+  var buyer = document.getElementById("depotBuyer").value.trim();
+  var today = todayISO();
+
+  var items = [];
+  var tipApplied = false;
+
+  keys.forEach(function(k) {
+    var prod = DEPOT_PRODUCTS.find(function(p) { return p.id === k; });
+    var item = state.depotCart[k];
+    var amount = item.qty * item.price;
+    var ket = item.qty + " " + prod.unitLabel + " (" + prod.name + ")";
+
+    if (tip > 0 && !tipApplied && prod.price > 0) {
+      amount += tip;
+      ket += " + tip " + formatRp(tip);
+      tipApplied = true;
+    }
+
+    items.push({
+      tanggal: today,
+      jenis: "Pemasukan",
+      unit: "Depot Air",
+      kategori: prod.kategori,
+      dompet_sumber: "",
+      dompet_tujuan: payTo,
+      nominal: amount,
+      keterangan: ket,
+      penerima: buyer
+    });
+  });
+
+  if (tip > 0 && !tipApplied && items.length) {
+    items[0].nominal += tip;
+    items[0].keterangan += " + tip " + formatRp(tip);
+  }
+
+  var btn = document.getElementById("btnDepotSaveSale");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+
+  try {
+    if (items.length === 1) {
+      await apiCall("addTransaksi", { payload: items[0] });
+    } else {
+      await apiCall("addBatchTransaksi", { items: items });
+    }
+    showToast("Penjualan Depot tersimpan!");
+    clearDepotCart();
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> Simpan Penjualan';
+  }
+}
+
+function pickDepotExpenseCat(btnEl, cat, defaultKet) {
+  document.querySelectorAll("#depotExpenseChips .pos-chip").forEach(function(c) {
+    c.classList.remove("active");
+  });
+  btnEl.classList.add("active");
+  document.getElementById("depotExpKategori").value = cat;
+  if (defaultKet) {
+    document.getElementById("depotExpKet").value = defaultKet;
+  }
+}
+
+function previewDepotBukti(input) {
+  var file = input.files && input.files[0];
+  if (!file) {
+    state.depotExpBuktiBase64 = "";
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    var tempImg = new Image();
+    tempImg.onload = function() {
+      var maxW = 1000;
+      var scale = tempImg.width > maxW ? maxW / tempImg.width : 1;
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(tempImg.width * scale);
+      canvas.height = Math.round(tempImg.height * scale);
+      canvas.getContext("2d").drawImage(tempImg, 0, 0, canvas.width, canvas.height);
+      state.depotExpBuktiBase64 = canvas.toDataURL("image/jpeg", 0.72);
+    };
+    tempImg.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function submitDepotExpense(e) {
+  e.preventDefault();
+  var btn = document.getElementById("btnDepotSaveExp");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+
+  try {
+    await apiCall("addTransaksi", {
+      payload: {
+        tanggal: document.getElementById("depotExpTanggal").value,
+        jenis: "Pengeluaran",
+        unit: "Depot Air",
+        kategori: document.getElementById("depotExpKategori").value.trim(),
+        dompet_sumber: "Kas Tunai Depot",
+        dompet_tujuan: "",
+        nominal: Number(document.getElementById("depotExpNominal").value),
+        keterangan: document.getElementById("depotExpKet").value.trim(),
+        penerima: "",
+        bukti_base64: state.depotExpBuktiBase64
+      }
+    });
+    showToast("Pengeluaran Depot tersimpan!");
+    document.getElementById("depotExpNominal").value = "";
+    document.getElementById("depotExpBukti").value = "";
+    state.depotExpBuktiBase64 = "";
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pengeluaran Depot';
+  }
+}
+
+async function submitDepotSetoran() {
+  var nominal = Number(document.getElementById("depotSetorNominal").value || 0);
+  if (nominal <= 0) {
+    showToast("Isi nominal setoran terlebih dahulu.");
+    return;
+  }
+  var btn = document.getElementById("btnDepotSetor");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...';
+
+  try {
+    await apiCall("addTransaksi", {
+      payload: {
+        tanggal: todayISO(),
+        jenis: "Mutasi",
+        unit: "Depot Air",
+        kategori: "Setoran Tunai ke Rekening",
+        dompet_sumber: "Kas Tunai Depot",
+        dompet_tujuan: "Rekening Yayasan",
+        nominal: nominal,
+        keterangan: document.getElementById("depotSetorKet").value.trim(),
+        penerima: "Bendahara Umum"
+      }
+    });
+    showToast("Setoran ke Rekening Yayasan tercatat!");
+    document.getElementById("depotSetorNominal").value = "";
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Catat Setoran ke Rekening Yayasan';
+  }
+}
+
+function generateDepotWaText() {
+  var month = document.getElementById("depotWaMonth").value || currentMonthISO();
+  var monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  var parts = month.split("-");
+  var labelBulan = parts.length === 2 ? monthNames[Number(parts[1]) - 1] + " " + parts[0] : month;
+
+  var trx = state.transaksi.filter(function(t) {
+    return t.unit === "Depot Air" &&
+      t.status !== "Ditolak" &&
+      String(t.tanggal).slice(0, 7) === month;
+  });
+
+  var inPersonal = 0, inAgen = 0, inJerigen = 0, inLain = 0;
+  var outList = [];
+  var totalOut = 0;
+
+  trx.forEach(function(t) {
+    var nom = Number(t.nominal || 0);
+    if (t.jenis === "Pemasukan") {
+      var kat = String(t.kategori || "").toLowerCase();
+      if (kat.indexOf("personal") !== -1) inPersonal += nom;
+      else if (kat.indexOf("agen") !== -1) inAgen += nom;
+      else if (kat.indexOf("jerigen") !== -1) inJerigen += nom;
+      else inLain += nom;
+    } else if (t.jenis === "Pengeluaran") {
+      totalOut += nom;
+      var dParts = String(t.tanggal).split("-");
+      var tglShort = dParts.length === 3 ? Number(dParts[2]) + "/" + Number(dParts[1]) + "/" + dParts[0].slice(2) : t.tanggal;
+      outList.push("- *" + tglShort + "* " + t.keterangan + " Rp." + nom.toLocaleString("id-ID"));
+    }
+  });
+
+  var totalIn = inPersonal + inAgen + inJerigen + inLain;
+  var saldo = totalIn - totalOut;
+
+  var lines = [
+    "*Monthly Report*",
+    "*_Ash Shalihin Water_*",
+    "Bulan: " + labelBulan,
+    "",
+    "💰 *Cash In :*",
+    "*Personal : Rp." + inPersonal.toLocaleString("id-ID") + ",00*",
+    "*Agen : Rp." + inAgen.toLocaleString("id-ID") + ",00*",
+    "*Jerigen : Rp." + inJerigen.toLocaleString("id-ID") + ",00*"
+  ];
+  if (inLain > 0) lines.push("*Lainnya : Rp." + inLain.toLocaleString("id-ID") + ",00*");
+  lines.push(
+    "",
+    "*TOTAL : Rp." + totalIn.toLocaleString("id-ID") + ",00*",
+    "*Cash Out : Rp." + totalOut.toLocaleString("id-ID") + ",00*",
+    "💰 *Saldo : Rp." + saldo.toLocaleString("id-ID") + ",00*",
+    ""
+  );
+  if (outList.length) {
+    lines = lines.concat(outList);
+  } else {
+    lines.push("- Belum ada pengeluaran bulan ini");
+  }
+
+  var outText = lines.join("\n");
+  var outArea = document.getElementById("depotWaOutput");
+  outArea.value = outText;
+  outArea.classList.remove("hidden");
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(outText).then(function() {
+      showToast("Laporan WA berhasil disalin! Tinggal paste ke grup WA.");
+    }).catch(function() {
+      showToast("Laporan siap disalin di kotak bawah.");
+    });
+  } else {
+    showToast("Laporan siap disalin di kotak bawah.");
   }
 }
