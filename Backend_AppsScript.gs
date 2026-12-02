@@ -110,7 +110,7 @@ function setupSpreadsheet() {
 
   // 6. Sheet/Tab terpisah untuk masing-masing Unit (sinkron otomatis dari tab Transaksi)
   for (var idx = 0; idx < DEFAULT_UNITS.length; idx++) {
-    ensureUnitSheet(ss, DEFAULT_UNITS[idx], true);
+    ensureUnitSheet(ss, DEFAULT_UNITS[idx]);
   }
 }
 
@@ -172,10 +172,9 @@ function rebuildRekapSheet(ss) {
   sRekap.autoResizeColumns(1, 6);
 }
 
-function ensureUnitSheet(ss, unitName, refreshLayout) {
+function ensureUnitSheet(ss, unitName) {
   if (!unitName) return;
   var sUnit = ss.getSheetByName(unitName);
-  if (sUnit && !refreshLayout) return;
   if (!sUnit) {
     sUnit = ss.insertSheet(unitName);
   } else {
@@ -298,15 +297,56 @@ function saveReceiptToDrive(base64Data, fileName) {
   }
 }
 
-function doGet(e) {
+function doGet() {
   ensureReady();
-  var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "ping";
+  return jsonResponse({ ok: true, message: "API Keuangan Yayasan aktif" });
+}
 
-  if (action === "ping") {
-    return jsonResponse({ ok: true, message: "API Keuangan Yayasan aktif" });
+function buildTransactionRow(item, authUser, rowId, waktu, buktiUrl) {
+  var nominal = Number(item.nominal);
+  var isGratis = item.jenis === "Pemasukan" && String(item.kategori || "").toLowerCase().indexOf("gratis") !== -1;
+  if (!item.tanggal || !item.jenis || isNaN(nominal) || (!isGratis && nominal <= 0) || (isGratis && nominal < 0)) {
+    return { error: "Tanggal, jenis, dan nominal (> 0) wajib diisi." };
   }
 
-  return jsonResponse({ ok: false, error: "Gunakan POST untuk mengambil atau mengubah data" });
+  var unit = authUser.role === "bendahara" ? (item.unit || "Donasi Umum") : authUser.unit;
+  var dompetSumber = item.dompet_sumber || "";
+  var dompetTujuan = item.dompet_tujuan || "";
+
+  if (item.jenis === "Pemasukan" && !dompetTujuan) {
+    return { error: "Dompet tujuan wajib dipilih." };
+  }
+  if (item.jenis === "Pengeluaran" && !dompetSumber) {
+    return { error: "Dompet sumber wajib dipilih." };
+  }
+  if (item.jenis === "Mutasi" && (!dompetSumber || !dompetTujuan || dompetSumber === dompetTujuan)) {
+    return { error: "Dompet asal dan tujuan mutasi harus berbeda." };
+  }
+
+  var status = authUser.role === "bendahara" ? "Disetujui" : "Pending";
+  var verifikator = authUser.role === "bendahara" ? authUser.nama : "";
+
+  return {
+    unit: unit,
+    status: status,
+    row: [
+      rowId,
+      waktu,
+      item.tanggal,
+      item.jenis,
+      unit,
+      item.kategori || "",
+      dompetSumber,
+      dompetTujuan,
+      nominal,
+      item.keterangan || "",
+      item.penerima || "",
+      buktiUrl || "",
+      status,
+      authUser.nama,
+      verifikator
+    ]
+  };
 }
 
 function doPost(e) {
@@ -382,56 +422,22 @@ function doPost(e) {
 
     if (action === "addTransaksi") {
       var p = body.payload || {};
-      var nominal = Number(p.nominal);
-      var isGratis = p.jenis === "Pemasukan" && String(p.kategori || "").toLowerCase().indexOf("gratis") !== -1;
-      if (!p.tanggal || !p.jenis || isNaN(nominal) || (!isGratis && nominal <= 0) || (isGratis && nominal < 0)) {
-        return jsonResponse({ ok: false, error: "Tanggal, jenis, dan nominal (> 0) wajib diisi." });
-      }
+      var ssTrx = SpreadsheetApp.getActiveSpreadsheet();
+      var tzTrx = ssTrx.getSpreadsheetTimeZone();
+      var nowTrx = new Date();
+      var id = "TRX-" + Utilities.formatDate(nowTrx, tzTrx, "yyyyMMddHHmmss") + "-" + Math.floor(100 + Math.random() * 900);
+      var waktu = Utilities.formatDate(nowTrx, tzTrx, "yyyy-MM-dd HH:mm:ss");
 
-      var unit = authUser.role === "bendahara" ? (p.unit || "Donasi Umum") : authUser.unit;
-      var dompetSumber = p.dompet_sumber || "";
-      var dompetTujuan = p.dompet_tujuan || "";
-
-      if (p.jenis === "Pemasukan" && !dompetTujuan) {
-        return jsonResponse({ ok: false, error: "Dompet tujuan wajib dipilih." });
+      var built = buildTransactionRow(p, authUser, id, waktu, "");
+      if (built.error) {
+        return jsonResponse({ ok: false, error: built.error });
       }
-      if (p.jenis === "Pengeluaran" && !dompetSumber) {
-        return jsonResponse({ ok: false, error: "Dompet sumber wajib dipilih." });
-      }
-      if (p.jenis === "Mutasi" && (!dompetSumber || !dompetTujuan || dompetSumber === dompetTujuan)) {
-        return jsonResponse({ ok: false, error: "Dompet asal dan tujuan mutasi harus berbeda." });
-      }
-
-      var buktiUrl = "";
       if (p.bukti_base64) {
-        buktiUrl = saveReceiptToDrive(p.bukti_base64, "bukti-" + unit + "-" + p.tanggal + ".jpg");
+        built.row[11] = saveReceiptToDrive(p.bukti_base64, "bukti-" + built.unit + "-" + p.tanggal + ".jpg");
       }
 
-      var id = "TRX-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMddHHmmss") + "-" + Math.floor(100 + Math.random() * 900);
-      var waktu = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
-      var status = authUser.role === "bendahara" ? "Disetujui" : "Pending";
-      var verifikator = authUser.role === "bendahara" ? authUser.nama : "";
-
-      var sTrx = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
-      sTrx.appendRow([
-        id,
-        waktu,
-        p.tanggal,
-        p.jenis,
-        unit,
-        p.kategori || "",
-        dompetSumber,
-        dompetTujuan,
-        nominal,
-        p.keterangan || "",
-        p.penerima || "",
-        buktiUrl,
-        status,
-        authUser.nama,
-        verifikator
-      ]);
-
-      return jsonResponse({ ok: true, id: id, status: status });
+      ssTrx.getSheetByName(SHEET_TRANSAKSI).appendRow(built.row);
+      return jsonResponse({ ok: true, id: id, status: built.status });
     }
 
     if (action === "addBatchTransaksi") {
@@ -439,54 +445,29 @@ function doPost(e) {
       if (!items.length) {
         return jsonResponse({ ok: false, error: "Daftar transaksi kosong." });
       }
-      var sTrxBatch = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
-      var statusBatch = authUser.role === "bendahara" ? "Disetujui" : "Pending";
-      var verifikatorBatch = authUser.role === "bendahara" ? authUser.nama : "";
-      var waktuBatch = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
-      var baseStamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMddHHmmss");
+      var ssBatch = SpreadsheetApp.getActiveSpreadsheet();
+      var tzBatch = ssBatch.getSpreadsheetTimeZone();
+      var nowBatch = new Date();
+      var waktuBatch = Utilities.formatDate(nowBatch, tzBatch, "yyyy-MM-dd HH:mm:ss");
+      var baseStamp = Utilities.formatDate(nowBatch, tzBatch, "yyyyMMddHHmmss");
       var rowsToInsert = [];
+      var lastStatus = "";
 
       for (var b = 0; b < items.length; b++) {
-        var it = items[b];
-        var nom = Number(it.nominal);
-        var isGratisItem = it.jenis === "Pemasukan" && String(it.kategori || "").toLowerCase().indexOf("gratis") !== -1;
-        if (!it.tanggal || !it.jenis || isNaN(nom) || (!isGratisItem && nom <= 0) || (isGratisItem && nom < 0)) continue;
-
-        var uItem = authUser.role === "bendahara" ? (it.unit || "Depot Air") : authUser.unit;
-        var sDom = it.dompet_sumber || "";
-        var tDom = it.dompet_tujuan || "";
-
-        if (it.jenis === "Pemasukan" && !tDom) continue;
-        if (it.jenis === "Pengeluaran" && !sDom) continue;
-        if (it.jenis === "Mutasi" && (!sDom || !tDom || sDom === tDom)) continue;
-
         var rowId = "TRX-" + baseStamp + "-" + ("0" + (b + 1)).slice(-2) + "-" + Math.floor(10 + Math.random() * 90);
-        rowsToInsert.push([
-          rowId,
-          waktuBatch,
-          it.tanggal,
-          it.jenis,
-          uItem,
-          it.kategori || "",
-          sDom,
-          tDom,
-          nom,
-          it.keterangan || "",
-          it.penerima || "",
-          "",
-          statusBatch,
-          authUser.nama,
-          verifikatorBatch
-        ]);
+        var resBuilt = buildTransactionRow(items[b], authUser, rowId, waktuBatch, "");
+        if (resBuilt.error) continue;
+        rowsToInsert.push(resBuilt.row);
+        lastStatus = resBuilt.status;
       }
 
       if (!rowsToInsert.length) {
         return jsonResponse({ ok: false, error: "Tidak ada baris valid untuk disimpan." });
       }
 
-      var startRow = sTrxBatch.getLastRow() + 1;
-      sTrxBatch.getRange(startRow, 1, rowsToInsert.length, 15).setValues(rowsToInsert);
-      return jsonResponse({ ok: true, count: rowsToInsert.length, status: statusBatch });
+      var sTrxBatch = ssBatch.getSheetByName(SHEET_TRANSAKSI);
+      sTrxBatch.getRange(sTrxBatch.getLastRow() + 1, 1, rowsToInsert.length, 15).setValues(rowsToInsert);
+      return jsonResponse({ ok: true, count: rowsToInsert.length, status: lastStatus });
     }
 
     if (action === "verifyTransaksi") {
@@ -626,7 +607,7 @@ function doPost(e) {
       }
       var ssDom = SpreadsheetApp.getActiveSpreadsheet();
       var sDomAdd = ssDom.getSheetByName(SHEET_DOMPET);
-      var newDid = "DOM-" + Math.floor(10 + Math.random() * 90);
+      var newDid = "DOM-" + ("0" + (curDom.length + 1)).slice(-2) + "-" + Math.floor(10 + Math.random() * 90);
       sDomAdd.appendRow([newDid, domNama, domUnit, Number(dom.saldo_awal || 0)]);
       rebuildRekapSheet(ssDom);
       return jsonResponse({ ok: true, id: newDid });
