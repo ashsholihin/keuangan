@@ -152,6 +152,51 @@ function setupSpreadsheet() {
     sRekap.getRange("B16:D" + totalUnitRow).setNumberFormat("#,##0");
     sRekap.autoResizeColumns(1, 6);
   }
+
+  // 6. Sheet/Tab terpisah untuk masing-masing Unit (sinkron otomatis dari tab Transaksi)
+  for (var idx = 0; idx < DEFAULT_UNITS.length; idx++) {
+    ensureUnitSheet(ss, DEFAULT_UNITS[idx]);
+  }
+}
+
+function ensureUnitSheet(ss, unitName) {
+  if (!unitName || ss.getSheetByName(unitName)) return;
+  var sUnit = ss.insertSheet(unitName);
+  sUnit.getRange("A1").setValue("LAPORAN KEUANGAN UNIT: " + String(unitName).toUpperCase());
+  sUnit.getRange("A1").setFontWeight("bold").setFontSize(12);
+
+  sUnit.getRange("A2").setValue("Pemasukan (Disetujui)").setFontWeight("bold");
+  sUnit.getRange("B2").setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$E:$E, "' + unitName + '", Transaksi!$D:$D, "Pemasukan", Transaksi!$M:$M, "Disetujui")');
+  sUnit.getRange("C2").setValue("Pengeluaran (Disetujui)").setFontWeight("bold");
+  sUnit.getRange("D2").setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$E:$E, "' + unitName + '", Transaksi!$D:$D, "Pengeluaran", Transaksi!$M:$M, "Disetujui")');
+  sUnit.getRange("E2").setValue("Selisih (Netto)").setFontWeight("bold");
+  sUnit.getRange("F2").setFormula("=B2-D2").setFontWeight("bold");
+  sUnit.getRange("B2").setNumberFormat("#,##0");
+  sUnit.getRange("D2").setNumberFormat("#,##0");
+  sUnit.getRange("F2").setNumberFormat("#,##0");
+
+  sUnit.getRange("A4:O4").setValues([[
+    "ID",
+    "Waktu Input",
+    "Tanggal",
+    "Jenis",
+    "Unit",
+    "Kategori",
+    "Dompet Sumber",
+    "Dompet Tujuan",
+    "Nominal",
+    "Keterangan",
+    "Penerima",
+    "Bukti URL",
+    "Status",
+    "Diinput Oleh",
+    "Diverifikasi Oleh"
+  ]]);
+  formatHeaderRow(sUnit, 4, 15);
+  sUnit.setFrozenRows(4);
+
+  sUnit.getRange("A5").setFormula('=IFERROR(FILTER(Transaksi!A2:O, Transaksi!E2:E="' + unitName + '"), "Belum ada transaksi")');
+  sUnit.getRange("I5:I").setNumberFormat("#,##0");
 }
 
 function formatHeader(sheet, colCount) {
