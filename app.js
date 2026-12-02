@@ -341,17 +341,6 @@ function populateSelects() {
     }
   }
 
-  // Populate kategori dropdown di Pengeluaran Depot
-  var depotCatSel = document.getElementById("depotExpKategori");
-  if (depotCatSel) {
-    var prevDepotCat = depotCatSel.value;
-    depotCatSel.innerHTML = "";
-    EXPENSE_CATEGORIES.forEach(function(c) {
-      depotCatSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>");
-    });
-    depotCatSel.value = prevDepotCat || "BBM & Transport";
-  }
-
   // Populate filter tahun di tab Ringkasan
   var yearSel = document.getElementById("filterYearRingkasan");
   if (yearSel) {
@@ -1665,7 +1654,6 @@ function pickDepotExpenseCat(btnEl, cat, defaultKet, isCustom, skipFocus) {
   });
   btnEl.classList.add("active");
   document.getElementById("depotExpKategori").value = cat;
-  document.getElementById("wrapDepotExpKategori").classList.toggle("hidden", !isCustom);
 
   var ketEl = document.getElementById("depotExpKet");
   var nomEl = document.getElementById("depotExpNominal");
