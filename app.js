@@ -678,12 +678,8 @@ function renderAll() {
   }
 }
 
-function setRingkasanSemuaBulan() {
-  document.getElementById("filterMonthRingkasan").value = "";
-  renderRingkasan();
-}
-
 function renderRingkasan() {
+  var isBendahara = state.user.role === "bendahara";
   var year = document.getElementById("filterYearRingkasan") ? document.getElementById("filterYearRingkasan").value : "";
   var month = document.getElementById("filterMonthRingkasan").value;
   var activeAll = state.transaksi.filter(function(t) { return t.status !== "Ditolak"; });
@@ -696,6 +692,7 @@ function renderRingkasan() {
 
   // Hitung saldo tiap dompet (kumulatif semua waktu, termasuk Pending; Sah = Disetujui)
   var totalSaldoSemua = 0;
+  var totalSaldoSah = 0;
   var walletRowsHtml = "";
   state.dompet.forEach(function(d) {
     var awal = Number(d.saldo_awal || 0);
@@ -717,6 +714,7 @@ function renderRingkasan() {
     var akhir = awal + masuk - keluar;
     var saldoSah = awal + sahMasuk - sahKeluar;
     totalSaldoSemua += akhir;
+    totalSaldoSah += saldoSah;
 
     walletRowsHtml +=
       "<tr>" +
@@ -727,6 +725,10 @@ function renderRingkasan() {
         "</td>" +
       "</tr>";
   });
+  var walletCard = document.getElementById("ringkasanWalletCard");
+  if (walletCard) {
+    walletCard.classList.toggle("hidden", !isBendahara && state.dompet.length <= 1);
+  }
   document.getElementById("walletTableBody").innerHTML = walletRowsHtml || '<tr><td colspan="3">Belum ada data dompet.</td></tr>';
 
   // Hitung Pemasukan & Pengeluaran periode terpilih (non-mutasi)
@@ -734,7 +736,7 @@ function renderRingkasan() {
   var totalKeluarPeriod = 0;
   var unitMap = {};
   var catMap = {};
-  var unitList = state.user.role === "bendahara" ? state.units : [state.user.unit];
+  var unitList = isBendahara ? state.units : [state.user.unit];
   unitList.forEach(function(u) { unitMap[u] = { masuk: 0, keluar: 0 }; });
 
   activePeriod.forEach(function(t) {
@@ -756,12 +758,19 @@ function renderRingkasan() {
 
   var surplus = totalMasukPeriod - totalKeluarPeriod;
   var pendingCount = state.transaksi.filter(function(t) { return t.status === "Pending"; }).length;
-  var labelPeriode = (year ? (month ? year + "-" + month : "Tahun " + year) : (month ? "Bulan " + month : "Semua"));
+  var shortMonths = {
+    "01": "Jan", "02": "Feb", "03": "Mar", "04": "Apr", "05": "Mei", "06": "Jun",
+    "07": "Jul", "08": "Agu", "09": "Sep", "10": "Okt", "11": "Nov", "12": "Des"
+  };
+  var labelPeriode = year
+    ? (month ? (shortMonths[month] || month) + " " + year : "Tahun " + year)
+    : (month ? "Bulan " + (shortMonths[month] || month) : "Semua");
 
   document.getElementById("summaryCards").innerHTML =
     '<div class="stat-card">' +
       '<div class="stat-label">Total Saldo</div>' +
       '<div class="stat-value text-blue">' + formatRp(totalSaldoSemua) + "</div>" +
+      (totalSaldoSah !== totalSaldoSemua ? '<div class="stat-sub">Sah: ' + formatRp(totalSaldoSah) + "</div>" : "") +
     "</div>" +
     '<div class="stat-card">' +
       '<div class="stat-label">Pemasukan (' + labelPeriode + ")</div>" +
