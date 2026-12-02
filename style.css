@@ -85,7 +85,7 @@ body {
   background: var(--surface);
   color: var(--text);
   border-bottom: 1px solid var(--border);
-  padding: 12px 20px;
+  padding: 8px 18px;
   position: sticky;
   top: 0;
   z-index: 40;
@@ -97,31 +97,37 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .topbar-title {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 15px;
+  min-width: 0;
+}
+
+.topbar-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .user-pill {
   background: #f1f5f9;
-  color: #334155;
-  padding: 5px 11px;
+  color: #475569;
+  padding: 4px 10px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -284,12 +290,12 @@ input:focus, select:focus, textarea:focus {
 .btn-success-soft { background: #dcfce7; color: #166534; }
 .btn-sm { padding: 6px 10px; font-size: 12px; }
 .btn-icon {
-  width: 34px;
-  height: 34px;
-  min-height: 34px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
   padding: 0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 13px;
   flex-shrink: 0;
 }
 .btn-block { width: 100%; }
@@ -610,7 +616,7 @@ th {
   }
 
   .topbar {
-    padding: 10px 14px;
+    padding: 8px 14px;
   }
 
   .topbar-inner {
@@ -618,23 +624,15 @@ th {
   }
 
   .topbar-title {
-    font-size: 15px;
+    font-size: 14.5px;
   }
 
   .topbar-actions {
-    width: 100%;
-    justify-content: flex-end;
     gap: 6px;
   }
 
   .user-pill {
-    font-size: 12px;
-    padding: 4px 10px;
-    margin-right: auto;
-    max-width: calc(100% - 88px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: none;
   }
 
   .container {

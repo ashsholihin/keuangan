@@ -328,12 +328,12 @@ async function loadDashboard() {
     document.getElementById("appScreen").classList.remove("hidden");
     var roleLabel = state.user.role === "bendahara" ? "Bendahara Umum" : ("PJ " + state.user.unit);
     var namaClean = (state.user.nama || "").trim();
-    var badgeText = roleLabel;
-    if (namaClean && namaClean.toLowerCase() !== roleLabel.toLowerCase() &&
-        namaClean.toLowerCase() !== (state.user.unit || "").toLowerCase()) {
-      badgeText = namaClean + " (" + roleLabel + ")";
-    }
-    document.getElementById("userBadge").textContent = badgeText;
+    var hasCustomName = namaClean && namaClean.toLowerCase() !== roleLabel.toLowerCase() &&
+      namaClean.toLowerCase() !== (state.user.unit || "").toLowerCase();
+    var badgeText = hasCustomName ? (namaClean + " (" + roleLabel + ")") : roleLabel;
+    var userBadgeEl = document.getElementById("userBadge");
+    userBadgeEl.textContent = badgeText;
+    userBadgeEl.classList.toggle("hidden", !!getAppMode() && !hasCustomName);
 
     var isBendahara = state.user.role === "bendahara";
     var isDepot = state.user.unit === "Depot Air";
