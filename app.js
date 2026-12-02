@@ -201,12 +201,12 @@ async function loadDashboard() {
       state.user.nama + " (" + (state.user.role === "bendahara" ? "Bendahara Umum" : "PJ " + state.user.unit) + ")";
 
     var isBendahara = state.user.role === "bendahara";
-    var isDepotOrBendahara = isBendahara || state.user.unit === "Depot Air";
+    var isDepot = state.user.unit === "Depot Air";
     document.querySelectorAll(".bendahara-only").forEach(function(el) {
       el.classList.toggle("hidden", !isBendahara);
     });
     document.querySelectorAll(".depot-only").forEach(function(el) {
-      el.classList.toggle("hidden", !isDepotOrBendahara);
+      el.classList.toggle("hidden", !isDepot);
     });
     document.getElementById("pjPendingHint").classList.toggle("hidden", isBendahara);
 
@@ -452,7 +452,7 @@ function renderAll() {
 
   renderRingkasan();
   renderRiwayat();
-  if (state.user.role === "bendahara" || state.user.unit === "Depot Air") {
+  if (state.user.unit === "Depot Air") {
     renderDepotSection();
   }
   if (state.user.role === "bendahara") {
