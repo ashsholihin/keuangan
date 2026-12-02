@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202s">
+  <link rel="stylesheet" href="style.css?v=20261202t">
 </head>
 <body>
 
@@ -76,14 +76,11 @@
         </div>
         <div class="topbar-actions">
           <span class="user-pill" id="userBadge">-</span>
-          <button type="button" id="btnInstallPwaTop" class="btn btn-outline btn-sm hidden" onclick="installPwaApp()" title="Install Aplikasi">
-            <i class="fa-solid fa-download"></i> Install
+          <button type="button" class="btn btn-outline btn-icon" onclick="refreshData()" title="Muat ulang data" aria-label="Refresh">
+            <i class="fa-solid fa-rotate"></i>
           </button>
-          <button class="btn btn-outline btn-sm" onclick="refreshData()" title="Muat ulang data">
-            <i class="fa-solid fa-rotate"></i> Refresh
-          </button>
-          <button class="btn btn-danger btn-sm" onclick="logout()">
-            <i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar
+          <button type="button" class="btn btn-danger btn-icon" onclick="logout()" title="Keluar" aria-label="Keluar">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
           </button>
         </div>
       </div>
@@ -765,7 +762,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "depot";</script>
-  <script src="config.js?v=20261202s"></script>
-  <script src="app.js?v=20261202s"></script>
+  <script src="config.js?v=20261202t"></script>
+  <script src="app.js?v=20261202t"></script>
 </body>
 </html>

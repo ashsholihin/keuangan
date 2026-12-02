@@ -199,8 +199,8 @@ function installPwaApp() {
   deferredInstallPrompt.prompt();
   deferredInstallPrompt.userChoice.then(function() {
     deferredInstallPrompt = null;
-    document.getElementById("btnInstallPwa").classList.add("hidden");
-    document.getElementById("btnInstallPwaTop").classList.add("hidden");
+    var b1 = document.getElementById("btnInstallPwa");
+    if (b1) b1.classList.add("hidden");
   });
 }
 
@@ -208,9 +208,7 @@ window.addEventListener("beforeinstallprompt", function(e) {
   e.preventDefault();
   deferredInstallPrompt = e;
   var b1 = document.getElementById("btnInstallPwa");
-  var b2 = document.getElementById("btnInstallPwaTop");
   if (b1) b1.classList.remove("hidden");
-  if (b2) b2.classList.remove("hidden");
 });
 
 document.addEventListener("DOMContentLoaded", function() {
@@ -328,8 +326,14 @@ async function loadDashboard() {
     document.getElementById("loadingScreen").classList.add("hidden");
     document.getElementById("authScreen").classList.add("hidden");
     document.getElementById("appScreen").classList.remove("hidden");
-    document.getElementById("userBadge").textContent =
-      state.user.nama + " (" + (state.user.role === "bendahara" ? "Bendahara Umum" : "PJ " + state.user.unit) + ")";
+    var roleLabel = state.user.role === "bendahara" ? "Bendahara Umum" : ("PJ " + state.user.unit);
+    var namaClean = (state.user.nama || "").trim();
+    var badgeText = roleLabel;
+    if (namaClean && namaClean.toLowerCase() !== roleLabel.toLowerCase() &&
+        namaClean.toLowerCase() !== (state.user.unit || "").toLowerCase()) {
+      badgeText = namaClean + " (" + roleLabel + ")";
+    }
+    document.getElementById("userBadge").textContent = badgeText;
 
     var isBendahara = state.user.role === "bendahara";
     var isDepot = state.user.unit === "Depot Air";
