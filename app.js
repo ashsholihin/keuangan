@@ -33,6 +33,7 @@ var state = {
   dompet: [],
   allDompetNames: [],
   transaksi: [],
+  logAmbulance: [],
   penerima: [],
   users: [],
   units: [],
@@ -42,6 +43,10 @@ var state = {
   depotCart: {},
   depotExpBuktiBase64: "",
   depotKasLaci: 0,
+  ambCashBuktiBase64: "",
+  ambImportRows: [],
+  importMode: "wa",
+  laporanView: "keuangan",
   initialTabSelected: false
 };
 
@@ -312,6 +317,10 @@ async function loadDashboard() {
       t.tanggal = normalizeDateISO(t.tanggal);
       return t;
     });
+    state.logAmbulance = (data.log_ambulance || []).map(function(g) {
+      g.tanggal = normalizeDateISO(g.tanggal);
+      return g;
+    });
     state.penerima = data.penerima || [];
     state.users = data.users || [];
     state.units = data.units || [];
@@ -337,19 +346,19 @@ async function loadDashboard() {
 
     var isBendahara = state.user.role === "bendahara";
     var isDepot = state.user.unit === "Depot Air";
+    var isAmbulance = state.user.unit === "Ambulance";
     document.querySelectorAll(".bendahara-only").forEach(function(el) {
       el.classList.toggle("hidden", !isBendahara);
     });
     document.querySelectorAll(".depot-only").forEach(function(el) {
       el.classList.toggle("hidden", !isDepot);
     });
-    document.querySelectorAll(".non-depot-only").forEach(function(el) {
-      el.classList.toggle("hidden", isDepot);
+    document.querySelectorAll(".ambulance-only").forEach(function(el) {
+      el.classList.toggle("hidden", !isAmbulance);
     });
-    if (getAppMode() === "ambulance") {
-      var importWaTab = document.querySelector('[data-tab="tabImportWa"]');
-      if (importWaTab) importWaTab.classList.add("hidden");
-    }
+    document.querySelectorAll(".standard-unit-only").forEach(function(el) {
+      el.classList.toggle("hidden", isDepot || isAmbulance);
+    });
     document.getElementById("pjPendingHint").classList.toggle("hidden", isBendahara);
 
     populateSelects();
@@ -357,9 +366,12 @@ async function loadDashboard() {
 
     if (!state.initialTabSelected) {
       state.initialTabSelected = true;
-      if (state.user.unit === "Depot Air") {
+      if (isDepot) {
         var depotTabBtn = document.querySelector('[data-tab="tabDepotJual"]');
         switchTab("tabDepotJual", depotTabBtn);
+      } else if (isAmbulance) {
+        var ambTabBtn = document.querySelector('[data-tab="tabAmbGiat"]');
+        switchTab("tabAmbGiat", ambTabBtn);
       } else {
         var sumTabBtn = document.querySelector('[data-tab="tabRingkasan"]');
         switchTab("tabRingkasan", sumTabBtn);
@@ -391,6 +403,13 @@ function switchTab(tabId, btn) {
     var showDepotBar = state.user && state.user.unit === "Depot Air" &&
       (tabId === "tabDepotJual" || tabId === "tabDepotKeluar" || tabId === "tabDepotSetor");
     depotBar.classList.toggle("hidden", !showDepotBar);
+  }
+
+  var ambBar = document.getElementById("ambSummaryCards");
+  if (ambBar) {
+    var showAmbBar = state.user && state.user.unit === "Ambulance" &&
+      (tabId === "tabAmbGiat" || tabId === "tabAmbKeluar");
+    ambBar.classList.toggle("hidden", !showAmbBar);
   }
 
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -446,6 +465,27 @@ function populateSelects() {
     if (myWallets.indexOf("Kas Tunai Depot") !== -1) {
       waDompetSel.value = "Kas Tunai Depot";
     }
+  }
+
+  // Populate dropdowns Mutasi Bank BSI (Bendahara)
+  var bsiDompetSel = document.getElementById("bsiDompet");
+  var bsiUnitSel = document.getElementById("bsiUnit");
+  var bsiMutasiTargetSel = document.getElementById("bsiMutasiTarget");
+  if (bsiDompetSel && bsiUnitSel && bsiMutasiTargetSel) {
+    bsiDompetSel.innerHTML = "";
+    bsiMutasiTargetSel.innerHTML = "";
+    myWallets.forEach(function(name) {
+      bsiDompetSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>");
+      bsiMutasiTargetSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>");
+    });
+    if (myWallets.indexOf("Rekening Kesehatan") !== -1) bsiDompetSel.value = "Rekening Kesehatan";
+    if (myWallets.indexOf("Rekening Yayasan") !== -1) bsiMutasiTargetSel.value = "Rekening Yayasan";
+
+    bsiUnitSel.innerHTML = "";
+    unitOptions.forEach(function(u) {
+      bsiUnitSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + "</option>");
+    });
+    if (unitOptions.indexOf("Ambulance") !== -1) bsiUnitSel.value = "Ambulance";
   }
 
   // Populate filter tahun di tab Ringkasan
@@ -672,9 +712,13 @@ function renderAll() {
   if (state.user.unit === "Depot Air") {
     renderDepotSection();
   }
+  if (state.user.unit === "Ambulance") {
+    renderAmbSection();
+  }
   if (state.user.role === "bendahara") {
     renderPenerima();
     renderSettings();
+    renderBendAmbLog();
   }
 }
 
@@ -1390,15 +1434,43 @@ function parseWaReport() {
 
 function renderWaPreview() {
   var rows = state.waParsedRows;
+  var isBsi = state.importMode === "bsi";
   document.getElementById("waPreviewCount").textContent = rows.length;
+
+  var bsiDompet = document.getElementById("bsiDompet") ? document.getElementById("bsiDompet").value : "";
+  var bsiMutasiTarget = document.getElementById("bsiMutasiTarget") ? document.getElementById("bsiMutasiTarget").value : "";
 
   var totIn = 0;
   var totOut = 0;
+  var totMut = 0;
   var html = "";
 
   rows.forEach(function(r, idx) {
-    if (r.jenis === "Pemasukan") totIn += Number(r.nominal || 0);
-    else if (r.jenis === "Pengeluaran") totOut += Number(r.nominal || 0);
+    var nom = Number(r.nominal || 0);
+    if (r.jenis === "Pemasukan") totIn += nom;
+    else if (r.jenis === "Pengeluaran") totOut += nom;
+    else if (r.jenis === "Mutasi") totMut += nom;
+
+    var alurHint = "";
+    if (isBsi) {
+      if (r.jenis === "Mutasi") {
+        alurHint = '<div style="font-size:11px; color:var(--blue); margin-top:4px;">' +
+          escapeHtml(r.dompet_sumber || bsiDompet) + " &rarr; " + escapeHtml(r.dompet_tujuan || bsiMutasiTarget) + "</div>";
+      }
+      var dupFound = state.transaksi.some(function(tx) {
+        return tx.status !== "Ditolak" &&
+          String(tx.tanggal) === String(r.tanggal) &&
+          Math.abs(Number(tx.nominal || 0) - nom) < 0.01 &&
+          (tx.dompet_tujuan === (r.dompet_tujuan || bsiDompet) || tx.dompet_sumber === (r.dompet_sumber || bsiDompet));
+      });
+      if (dupFound) {
+        alurHint += '<div style="font-size:11px; color:var(--amber); margin-top:2px;">Kemungkinan sudah tercatat</div>';
+      }
+    }
+
+    var donaturField = isBsi
+      ? '<input type="text" placeholder="Nama donatur / pengirim" value="' + escapeHtml(r.penerima || "") + '" onchange="updateWaRow(' + idx + ', \'penerima\', this.value)" style="margin-bottom:4px;">'
+      : "";
 
     html +=
       "<tr>" +
@@ -1406,10 +1478,11 @@ function renderWaPreview() {
         '<td data-label="Jenis" class="cell-stack"><select onchange="updateWaRow(' + idx + ', \'jenis\', this.value)">' +
           '<option value="Pemasukan"' + (r.jenis === "Pemasukan" ? " selected" : "") + ">Pemasukan</option>" +
           '<option value="Pengeluaran"' + (r.jenis === "Pengeluaran" ? " selected" : "") + ">Pengeluaran</option>" +
+          (isBsi ? '<option value="Mutasi"' + (r.jenis === "Mutasi" ? " selected" : "") + ">Mutasi</option>" : "") +
         "</select></td>" +
-        '<td data-label="Kategori" class="cell-stack"><input type="text" value="' + escapeHtml(r.kategori) + '" onchange="updateWaRow(' + idx + ', \'kategori\', this.value)"></td>' +
-        '<td data-label="Nominal (Rp)" class="cell-stack"><input type="number" inputmode="numeric" min="1" value="' + Number(r.nominal || 0) + '" onchange="updateWaRow(' + idx + ', \'nominal\', Number(this.value))"></td>' +
-        '<td data-label="Keterangan" class="cell-stack"><input type="text" value="' + escapeHtml(r.keterangan) + '" onchange="updateWaRow(' + idx + ', \'keterangan\', this.value)"></td>' +
+        '<td data-label="Kategori" class="cell-stack"><input type="text" value="' + escapeHtml(r.kategori) + '" onchange="updateWaRow(' + idx + ', \'kategori\', this.value)">' + alurHint + "</td>" +
+        '<td data-label="Nominal (Rp)" class="cell-stack"><input type="number" inputmode="decimal" min="0.01" step="any" value="' + nom + '" onchange="updateWaRow(' + idx + ', \'nominal\', Number(this.value))"></td>' +
+        '<td data-label="Keterangan" class="cell-stack">' + donaturField + '<input type="text" value="' + escapeHtml(r.keterangan) + '" onchange="updateWaRow(' + idx + ', \'keterangan\', this.value)"></td>' +
         '<td data-label="Hapus"><button type="button" class="btn btn-danger btn-sm" onclick="removeWaRow(' + idx + ')"><i class="fa-solid fa-trash"></i> Hapus</button></td>' +
       "</tr>";
   });
@@ -1419,12 +1492,15 @@ function renderWaPreview() {
   document.getElementById("waNettoLabel").textContent = formatRp(Math.max(netto, 0));
 
   var autoMutasiWrap = document.getElementById("waAutoMutasi").parentElement;
-  autoMutasiWrap.classList.toggle("hidden", netto <= 0 || document.getElementById("waDompet").value === "Rekening Yayasan");
+  autoMutasiWrap.classList.toggle("hidden", isBsi || netto <= 0 || document.getElementById("waDompet").value === "Rekening Yayasan");
 
-  document.getElementById("waPreviewSummary").innerHTML =
-    '<div class="stat-card"><div class="stat-label">Total Pemasukan</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
-    '<div class="stat-card"><div class="stat-label">Total Pengeluaran</div><div class="stat-value text-red">' + formatRp(totOut) + "</div></div>" +
-    '<div class="stat-card"><div class="stat-label">Selisih (Saldo Bersih)</div><div class="stat-value ' + (netto >= 0 ? "text-blue" : "text-red") + '">' + formatRp(netto) + "</div></div>";
+  document.getElementById("waPreviewSummary").innerHTML = isBsi
+    ? ('<div class="stat-card"><div class="stat-label">Kredit (Masuk)</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
+       '<div class="stat-card"><div class="stat-label">Debet Biaya</div><div class="stat-value text-red">' + formatRp(totOut) + "</div></div>" +
+       '<div class="stat-card"><div class="stat-label">Mutasi Transfer</div><div class="stat-value text-blue">' + formatRp(totMut) + "</div></div>")
+    : ('<div class="stat-card"><div class="stat-label">Total Pemasukan</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
+       '<div class="stat-card"><div class="stat-label">Total Pengeluaran</div><div class="stat-value text-red">' + formatRp(totOut) + "</div></div>" +
+       '<div class="stat-card"><div class="stat-label">Selisih (Saldo Bersih)</div><div class="stat-value ' + (netto >= 0 ? "text-blue" : "text-red") + '">' + formatRp(netto) + "</div></div>");
 }
 
 function updateWaRow(idx, field, val) {
@@ -1443,28 +1519,41 @@ function removeWaRow(idx) {
 }
 
 function clearWaImport() {
-  document.getElementById("waImportText").value = "";
+  var waTxt = document.getElementById("waImportText");
+  var bsiTxt = document.getElementById("bsiImportText");
+  var bsiFile = document.getElementById("bsiPdfFile");
+  if (waTxt) waTxt.value = "";
+  if (bsiTxt) bsiTxt.value = "";
+  if (bsiFile) bsiFile.value = "";
   state.waParsedRows = [];
   document.getElementById("waPreviewCard").classList.add("hidden");
 }
 
 async function submitWaBatch() {
   if (!state.waParsedRows.length) return;
-  var unit = document.getElementById("waUnit").value;
-  var dompet = document.getElementById("waDompet").value;
-  var autoMutasi = document.getElementById("waAutoMutasi").checked;
+  var isBsi = state.importMode === "bsi";
+  var unit = isBsi
+    ? (document.getElementById("bsiUnit") ? document.getElementById("bsiUnit").value : "Ambulance")
+    : document.getElementById("waUnit").value;
+  var dompet = isBsi
+    ? (document.getElementById("bsiDompet") ? document.getElementById("bsiDompet").value : "Rekening Kesehatan")
+    : document.getElementById("waDompet").value;
+  var mutasiTarget = document.getElementById("bsiMutasiTarget") ? document.getElementById("bsiMutasiTarget").value : "Rekening Yayasan";
+  var autoMutasi = !isBsi && document.getElementById("waAutoMutasi").checked;
 
   var items = state.waParsedRows.map(function(r) {
+    var src = r.dompet_sumber || (r.jenis === "Pengeluaran" || r.jenis === "Mutasi" ? dompet : "");
+    var dst = r.dompet_tujuan || (r.jenis === "Pemasukan" ? dompet : (r.jenis === "Mutasi" ? mutasiTarget : ""));
     return {
       tanggal: r.tanggal,
       jenis: r.jenis,
-      unit: unit,
+      unit: r.unit || unit,
       kategori: r.kategori,
-      dompet_sumber: r.jenis === "Pengeluaran" ? dompet : "",
-      dompet_tujuan: r.jenis === "Pemasukan" ? dompet : "",
+      dompet_sumber: r.jenis === "Pemasukan" ? "" : src,
+      dompet_tujuan: r.jenis === "Pengeluaran" ? "" : dst,
       nominal: Number(r.nominal || 0),
       keterangan: r.keterangan,
-      penerima: ""
+      penerima: r.penerima || ""
     };
   });
 
@@ -2338,4 +2427,692 @@ function printSingleReceipt(trxId) {
   var docEl = document.getElementById("printOnlyDoc");
   docEl.innerHTML = html;
   waitImagesAndPrint(docEl);
+}
+
+// =========================
+// AMBULANCE (LOG GIAT & KAS OPERASIONAL)
+// =========================
+function renderAmbSection() {
+  var gDate = document.getElementById("ambGiatTanggal");
+  if (gDate && !gDate.value) gDate.value = todayISO();
+
+  var cDate = document.getElementById("ambCashTanggal");
+  if (cDate && !cDate.value) cDate.value = todayISO();
+
+  var mFilter = document.getElementById("ambFilterMonth");
+  if (mFilter && !mFilter.value) mFilter.value = currentMonthISO();
+
+  var yImport = document.getElementById("ambImportYear");
+  if (yImport && !yImport.value) yImport.value = todayISO().slice(0, 4);
+
+  // Hitung ringkasan bar mini Ambulance (giat bulan ini, keluar bulan ini, kas tunai ambulance)
+  var curYm = currentMonthISO();
+  var giatMonth = state.logAmbulance.filter(function(g) { return String(g.tanggal).slice(0, 7) === curYm; }).length;
+  var keluarMonth = 0;
+  state.transaksi.forEach(function(t) {
+    if (t.status !== "Ditolak" && t.unit === "Ambulance" && t.jenis === "Pengeluaran" && String(t.tanggal).slice(0, 7) === curYm) {
+      keluarMonth += Number(t.nominal || 0);
+    }
+  });
+
+  var kasAmb = 0;
+  var domAmb = state.dompet.find(function(d) { return d.nama_dompet === "Kas Tunai Ambulance"; });
+  if (domAmb) {
+    kasAmb = Number(domAmb.saldo_awal || 0);
+    state.transaksi.forEach(function(t) {
+      if (t.status === "Ditolak") return;
+      var nom = Number(t.nominal || 0);
+      if (t.dompet_tujuan === "Kas Tunai Ambulance") kasAmb += nom;
+      if (t.dompet_sumber === "Kas Tunai Ambulance") kasAmb -= nom;
+    });
+  }
+
+  var ambBar = document.getElementById("ambSummaryCards");
+  if (ambBar) {
+    ambBar.innerHTML =
+      '<div class="depot-stat"><span class="ds-lbl">Giat Bulan Ini</span><strong class="text-blue">' + giatMonth + "x</strong></div>" +
+      '<div class="depot-stat"><span class="ds-lbl">Keluar Bulan Ini</span><strong class="text-red">' + formatRp(keluarMonth) + "</strong></div>" +
+      '<div class="depot-stat"><span class="ds-lbl">Kas Tunai</span><strong class="' + (kasAmb >= 0 ? "text-green" : "text-red") + '">' + formatRp(kasAmb) + "</strong></div>";
+  }
+
+  renderAmbLog();
+}
+
+function pickAmbGiatType(btnEl, jenisGiat) {
+  document.querySelectorAll("#ambGiatChips .pos-chip").forEach(function(c) {
+    c.classList.remove("active");
+  });
+  btnEl.classList.add("active");
+  document.getElementById("ambJenisGiat").value = jenisGiat;
+
+  var isSos = jenisGiat === "Giat Sosial / Dakwah";
+  var asalEl = document.getElementById("ambAsal");
+  var ketEl = document.getElementById("ambKet");
+  if (isSos) {
+    if (asalEl && asalEl.value === "kec Eromoko") asalEl.value = "";
+    if (ketEl) ketEl.placeholder = "contoh: Rapat kolaborasi / Pipanisasi";
+  } else {
+    if (asalEl && !asalEl.value) asalEl.value = "kec Eromoko";
+    if (ketEl) ketEl.placeholder = "contoh: kontrol / terapi / drop / pasca opname";
+  }
+}
+
+async function submitAmbGiat(e) {
+  e.preventDefault();
+  var btn = document.getElementById("btnAmbSaveGiat");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+
+  try {
+    await apiCall("addLogAmbulance", {
+      payload: {
+        tanggal: document.getElementById("ambGiatTanggal").value,
+        jenis_giat: document.getElementById("ambJenisGiat").value,
+        asal: document.getElementById("ambAsal").value.trim(),
+        tujuan: document.getElementById("ambTujuan").value.trim(),
+        pasien: document.getElementById("ambPasien").value.trim(),
+        alamat: document.getElementById("ambAlamat").value.trim(),
+        keterangan: document.getElementById("ambKet").value.trim()
+      }
+    });
+    showToast("Giat Ambulance tersimpan!");
+    document.getElementById("ambTujuan").value = "";
+    document.getElementById("ambPasien").value = "";
+    document.getElementById("ambAlamat").value = "";
+    document.getElementById("ambKet").value = "";
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Giat';
+  }
+}
+
+function buildAmbLogListHtml(rows) {
+  if (!rows.length) {
+    return '<div style="text-align:center; color:var(--muted); padding:20px; font-size:13px;">Belum ada catatan giat pada bulan ini.</div>';
+  }
+  var isBendahara = state.user && state.user.role === "bendahara";
+  var html = "";
+  rows.forEach(function(g) {
+    var jg = String(g.jenis_giat || "Antar Pasien");
+    var bCls = /emergency|rujuk/i.test(jg) ? "badge-amb-emg" : (/sosial|dakwah/i.test(jg) ? "badge-amb-sos" : "badge-amb-info");
+    var rute = g.asal ? (escapeHtml(g.asal) + " &rarr; " + escapeHtml(g.tujuan)) : escapeHtml(g.tujuan || "-");
+    var metaParts = [];
+    if (g.pasien) metaParts.push("a.n. " + escapeHtml(g.pasien) + (g.alamat ? " (" + escapeHtml(g.alamat) + ")" : ""));
+    if (g.keterangan) metaParts.push(escapeHtml(g.keterangan));
+    var canDel = isBendahara || (state.user && g.diinput_oleh === state.user.nama);
+    var delBtn = canDel
+      ? '<button type="button" class="btn btn-danger btn-sm" style="padding:3px 7px; min-height:26px;" onclick="deleteAmbGiat(\'' + escapeHtml(g.id) + '\')" title="Hapus"><i class="fa-solid fa-trash"></i></button>'
+      : "";
+
+    html +=
+      '<div class="amb-log-item">' +
+        '<div class="amb-log-head">' +
+          '<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
+            '<span class="badge ' + bCls + '">' + escapeHtml(jg) + "</span>" +
+            '<span style="font-size:12px; color:var(--muted); font-weight:600;">' + escapeHtml(formatTanggalIndo(g.tanggal)) + "</span>" +
+          "</div>" +
+          delBtn +
+        "</div>" +
+        '<div class="amb-log-route">' + rute + "</div>" +
+        (metaParts.length ? '<div class="amb-log-meta">' + metaParts.join(" &middot; ") + "</div>" : "") +
+      "</div>";
+  });
+  return html;
+}
+
+function renderAmbLog() {
+  var listEl = document.getElementById("ambLogList");
+  var cntEl = document.getElementById("ambMonthCount");
+  if (!listEl) return;
+  var ym = document.getElementById("ambFilterMonth") ? document.getElementById("ambFilterMonth").value : "";
+  var rows = state.logAmbulance.filter(function(g) {
+    return !ym || String(g.tanggal).slice(0, 7) === ym;
+  }).slice().sort(function(a, b) {
+    return String(b.tanggal).localeCompare(String(a.tanggal));
+  });
+  if (cntEl) cntEl.textContent = rows.length;
+  listEl.innerHTML = buildAmbLogListHtml(rows);
+}
+
+function renderBendAmbLog() {
+  var monthEl = document.getElementById("bendAmbMonth");
+  if (monthEl && !monthEl.value) monthEl.value = currentMonthISO();
+  var listEl = document.getElementById("bendAmbLogList");
+  var cntEl = document.getElementById("bendAmbMonthCount");
+  if (!listEl) return;
+  var ym = monthEl ? monthEl.value : "";
+  var rows = state.logAmbulance.filter(function(g) {
+    return !ym || String(g.tanggal).slice(0, 7) === ym;
+  }).slice().sort(function(a, b) {
+    return String(b.tanggal).localeCompare(String(a.tanggal));
+  });
+  if (cntEl) cntEl.textContent = rows.length;
+  listEl.innerHTML = buildAmbLogListHtml(rows);
+}
+
+async function deleteAmbGiat(id) {
+  if (!confirm("Hapus catatan giat ini?")) return;
+  try {
+    await apiCall("deleteLogAmbulance", { id: id });
+    showToast("Log giat dihapus.");
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function setLaporanView(view) {
+  state.laporanView = view;
+  var optKeu = document.getElementById("lapOptKeuangan");
+  var optAmb = document.getElementById("lapOptAmb");
+  var cardKeu = document.getElementById("lapKeuanganCard");
+  var cardAmb = document.getElementById("lapAmbCard");
+  if (optKeu) optKeu.className = "jenis-opt" + (view === "keuangan" ? " active-masuk" : "");
+  if (optAmb) optAmb.className = "jenis-opt" + (view === "ambulance" ? " active-keluar" : "");
+  if (cardKeu) cardKeu.classList.toggle("hidden", view !== "keuangan");
+  if (cardAmb) cardAmb.classList.toggle("hidden", view !== "ambulance");
+  if (view === "ambulance") renderBendAmbLog();
+}
+
+function toggleAmbImportBox() {
+  var wrap = document.getElementById("ambImportWrap");
+  if (wrap) wrap.classList.toggle("hidden");
+}
+
+function parseAmbWaLog() {
+  var text = document.getElementById("ambImportText").value || "";
+  if (!text.trim()) {
+    showToast("Tempel dulu teks catatan WA Ambulance.");
+    return;
+  }
+  var defaultYear = Number(document.getElementById("ambImportYear").value || todayISO().slice(0, 4));
+  var monthMap = {
+    januari: 1, jan: 1, februari: 2, feb: 2, pebruari: 2, maret: 3, mar: 3,
+    april: 4, apr: 4, mei: 5, juni: 6, jun: 6, juli: 7, jul: 7,
+    agustus: 8, agust: 8, ags: 8, agu: 8, september: 9, sep: 9, sept: 9,
+    oktober: 10, okt: 10, oct: 10, november: 11, nov: 11, nopember: 11, nop: 11,
+    desember: 12, des: 12, dec: 12
+  };
+
+  var curDate = todayISO();
+  var lines = text.split(/\r?\n/);
+  var parsed = [];
+
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim();
+    if (!line) continue;
+
+    // Header tanggal, contoh: "3 okt" atau "14 okt 2026"
+    var dm = line.match(/^(\d{1,2})\s+([a-zA-Z]+)(?:\s+(\d{4}))?$/);
+    if (dm && monthMap[dm[2].toLowerCase()]) {
+      var mNum = monthMap[dm[2].toLowerCase()];
+      var yNum = dm[3] ? Number(dm[3]) : defaultYear;
+      curDate = yNum + "-" + String(mNum).padStart(2, "0") + "-" + String(Number(dm[1])).padStart(2, "0");
+      continue;
+    }
+
+    // Sub-baris nama pasien untuk nomor sebelumnya (misal "- Sasa Gambirmanis")
+    if (/^[\-\•]\s+/.test(line) && parsed.length) {
+      var extraP = line.replace(/^[\-\•]\s+/, "").trim();
+      var prev = parsed[parsed.length - 1];
+      prev.pasien = prev.pasien ? (prev.pasien + ", " + extraP) : extraP;
+      continue;
+    }
+
+    // Baris giat bernomor: "1. Antar PASIEN kontrol dari ... menuju ... an ..."
+    var itemM = line.match(/^\d+\.\s+(.+)$/);
+    if (!itemM) continue;
+    var raw = itemM[1].trim();
+
+    var jenisGiat = "Antar Pasien";
+    if (/emergency|drop|jatuh/i.test(raw)) jenisGiat = "Emergency";
+    else if (/^rujuk|\brujuk\b/i.test(raw)) jenisGiat = "Rujuk";
+    else if (/jemput/i.test(raw)) jenisGiat = "Jemput Pasien";
+    else if (/mobilisasi/i.test(raw)) jenisGiat = "Mobilisasi";
+    else if (/giat\s*(dakwah|sosial)|rapat|pipanisasi/i.test(raw)) jenisGiat = "Giat Sosial / Dakwah";
+
+    var asal = "", tujuan = "", pasien = "", alamat = "", ket = "";
+    var routeM = raw.match(/\bdari\s+(.+?)\s+menuju\s+(.+?)(?:\s+(?:an|a\.n\.?|qn)\b\s*(.*))?$/i);
+    if (routeM) {
+      asal = routeM[1].trim();
+      tujuan = routeM[2].trim();
+      var anRest = (routeM[3] || "").trim();
+      if (anRest) {
+        var tokens = anRest.split(/\s+/);
+        if (tokens.length >= 2) {
+          alamat = tokens[tokens.length - 1];
+          pasien = tokens.slice(0, tokens.length - 1).join(" ");
+        } else {
+          pasien = anRest;
+        }
+      }
+      var prefixRaw = raw.slice(0, routeM.index).trim();
+      var ketClean = prefixRaw.replace(/^(?:antar|emergency\s*respon|rujuk|mobilisasi|jemput)\s*(?:(?:\d+\s+)?pasien)?/i, "").trim();
+      if (ketClean) ket = ketClean;
+    } else {
+      tujuan = raw;
+    }
+
+    parsed.push({
+      tanggal: curDate,
+      jenis_giat: jenisGiat,
+      asal: asal,
+      tujuan: tujuan,
+      pasien: pasien,
+      alamat: alamat,
+      keterangan: ket
+    });
+  }
+
+  state.ambImportRows = parsed;
+  var prevWrap = document.getElementById("ambImportPreviewWrap");
+  var prevList = document.getElementById("ambImportPreviewList");
+  var cntEl = document.getElementById("ambImportCount");
+  if (!parsed.length) {
+    if (prevWrap) prevWrap.classList.add("hidden");
+    showToast("Tidak ada baris giat bernomor yang terbaca.");
+    return;
+  }
+  if (cntEl) cntEl.textContent = parsed.length;
+  if (prevWrap) prevWrap.classList.remove("hidden");
+  if (prevList) {
+    prevList.innerHTML = parsed.map(function(g, idx) {
+      return '<div style="font-size:12px; padding:6px 8px; background:#fff; border:1px solid var(--border); border-radius:6px; margin-bottom:4px;">' +
+        '<strong>' + (idx + 1) + '. ' + escapeHtml(formatTanggalIndo(g.tanggal)) + ' [' + escapeHtml(g.jenis_giat) + ']</strong><br>' +
+        escapeHtml((g.asal ? g.asal + " -> " : "") + g.tujuan) +
+        (g.pasien ? " &middot; a.n. " + escapeHtml(g.pasien + (g.alamat ? " (" + g.alamat + ")" : "")) : "") +
+        (g.keterangan ? " &middot; <em>" + escapeHtml(g.keterangan) + "</em>" : "") +
+      "</div>";
+    }).join("");
+  }
+  showToast("Berhasil membaca " + parsed.length + " giat.");
+}
+
+async function submitAmbBatch() {
+  if (!state.ambImportRows.length) return;
+  var btn = document.getElementById("btnSaveAmbBatch");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  try {
+    var res = await apiCall("addBatchLogAmbulance", { items: state.ambImportRows });
+    showToast("Berhasil menyimpan " + res.count + " giat Ambulance!");
+    state.ambImportRows = [];
+    document.getElementById("ambImportText").value = "";
+    document.getElementById("ambImportPreviewWrap").classList.add("hidden");
+    document.getElementById("ambImportWrap").classList.add("hidden");
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Semua Giat ke Sheets';
+  }
+}
+
+function generateAmbWaText(monthInputId, outputId) {
+  var ym = (document.getElementById(monthInputId) && document.getElementById(monthInputId).value) || currentMonthISO();
+  var monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  var parts = ym.split("-");
+  var labelBulan = parts.length === 2 ? monthNames[Number(parts[1]) - 1] + " " + parts[0] : ym;
+
+  var rows = state.logAmbulance.filter(function(g) {
+    return String(g.tanggal).slice(0, 7) === ym;
+  }).slice().sort(function(a, b) {
+    return String(a.tanggal).localeCompare(String(b.tanggal));
+  });
+
+  if (!rows.length) {
+    showToast("Belum ada data giat pada bulan " + labelBulan + ".");
+    return;
+  }
+
+  var counts = {};
+  rows.forEach(function(g) {
+    var jg = g.jenis_giat || "Lainnya";
+    counts[jg] = (counts[jg] || 0) + 1;
+  });
+
+  var lines = [
+    "*Laporan Layanan Ambulance*",
+    "*_Yayasan Ash Shalihin_*",
+    "Bulan: *" + labelBulan + "*",
+    "",
+    "*Rekap Giat (" + rows.length + " kali):*"
+  ];
+  Object.keys(counts).forEach(function(k) {
+    lines.push("- " + k + ": " + counts[k] + " kali");
+  });
+  lines.push("");
+  lines.push("*Rincian Perjalanan:*");
+  rows.forEach(function(g, idx) {
+    var rute = g.asal ? (g.asal + " -> " + g.tujuan) : g.tujuan;
+    var pStr = g.pasien ? (" a.n. " + g.pasien + (g.alamat ? " " + g.alamat : "")) : "";
+    var kStr = g.keterangan ? (" (" + g.keterangan + ")") : "";
+    lines.push((idx + 1) + ". *" + formatTanggalIndo(g.tanggal) + "* [" + g.jenis_giat + "] " + rute + pStr + kStr);
+  });
+
+  var outText = lines.join("\n");
+  var outEl = document.getElementById(outputId);
+  if (outEl) {
+    outEl.value = outText;
+    outEl.classList.remove("hidden");
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(outText).then(function() {
+      showToast("Rekap WA Ambulance disalin!");
+    }).catch(function() {
+      showToast("Rekap siap disalin di kotak teks.");
+    });
+  } else {
+    showToast("Rekap siap disalin di kotak teks.");
+  }
+}
+
+function setAmbCashMode(jenis) {
+  document.getElementById("ambCashJenis").value = jenis;
+  document.getElementById("ambOptKeluar").className = "jenis-opt" + (jenis === "Pengeluaran" ? " active-keluar" : "");
+  document.getElementById("ambOptMasuk").className = "jenis-opt" + (jenis === "Pemasukan" ? " active-masuk" : "");
+  var chipsWrap = document.getElementById("ambExpChips");
+  if (chipsWrap) chipsWrap.classList.toggle("hidden", jenis === "Pemasukan");
+  var ketEl = document.getElementById("ambCashKet");
+  var btnEl = document.getElementById("btnAmbSaveCash");
+  if (jenis === "Pemasukan") {
+    document.getElementById("ambCashKategori").value = "Layanan Ambulance";
+    if (ketEl) ketEl.placeholder = "contoh: Infaq layanan dari keluarga pasien...";
+    if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pemasukan Tunai';
+  } else {
+    var activeChip = document.querySelector("#ambExpChips .pos-chip.active");
+    if (activeChip) activeChip.click();
+    if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pengeluaran';
+  }
+}
+
+function pickAmbExpCat(btnEl, cat, hintKet, isCustom) {
+  document.querySelectorAll("#ambExpChips .pos-chip").forEach(function(c) {
+    c.classList.remove("active");
+  });
+  btnEl.classList.add("active");
+  document.getElementById("ambCashKategori").value = cat;
+  var ketEl = document.getElementById("ambCashKet");
+  var nomEl = document.getElementById("ambCashNominal");
+  if (ketEl) ketEl.placeholder = hintKet ? ("contoh: " + hintKet) : "Tulis rincian pengeluaran...";
+  if (isCustom && ketEl) ketEl.focus();
+  else if (nomEl) nomEl.focus();
+}
+
+function clearAmbBukti() {
+  state.ambCashBuktiBase64 = "";
+  var el = document.getElementById("ambCashBukti");
+  var wrap = document.getElementById("ambCashPreviewWrap");
+  if (el) el.value = "";
+  if (wrap) wrap.classList.add("hidden");
+}
+
+function previewAmbBukti(input) {
+  var file = input.files && input.files[0];
+  if (!file) {
+    clearAmbBukti();
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    var tempImg = new Image();
+    tempImg.onload = function() {
+      var maxW = 1000;
+      var scale = tempImg.width > maxW ? maxW / tempImg.width : 1;
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(tempImg.width * scale);
+      canvas.height = Math.round(tempImg.height * scale);
+      canvas.getContext("2d").drawImage(tempImg, 0, 0, canvas.width, canvas.height);
+      state.ambCashBuktiBase64 = canvas.toDataURL("image/jpeg", 0.72);
+      document.getElementById("ambCashPreviewImg").src = state.ambCashBuktiBase64;
+      document.getElementById("ambCashPreviewWrap").classList.remove("hidden");
+    };
+    tempImg.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function submitAmbCash(e) {
+  e.preventDefault();
+  var jenis = document.getElementById("ambCashJenis").value;
+  var dompet = document.getElementById("ambCashDompet").value;
+  var btn = document.getElementById("btnAmbSaveCash");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+
+  try {
+    await apiCall("addTransaksi", {
+      payload: {
+        tanggal: document.getElementById("ambCashTanggal").value,
+        jenis: jenis,
+        unit: "Ambulance",
+        kategori: document.getElementById("ambCashKategori").value,
+        dompet_sumber: jenis === "Pengeluaran" ? dompet : "",
+        dompet_tujuan: jenis === "Pemasukan" ? dompet : "",
+        nominal: Number(document.getElementById("ambCashNominal").value),
+        keterangan: document.getElementById("ambCashKet").value.trim(),
+        penerima: "",
+        bukti_base64: state.ambCashBuktiBase64
+      }
+    });
+    showToast(jenis === "Pemasukan" ? "Pemasukan tunai tersimpan!" : "Pengeluaran Ambulance tersimpan!");
+    document.getElementById("ambCashNominal").value = "";
+    document.getElementById("ambCashKet").value = "";
+    clearAmbBukti();
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = jenis === "Pemasukan"
+      ? '<i class="fa-solid fa-save"></i> Simpan Pemasukan Tunai'
+      : '<i class="fa-solid fa-save"></i> Simpan Pengeluaran';
+  }
+}
+
+// =========================
+// IMPORT MUTASI REKENING BSI (PDF & TEKS)
+// =========================
+function setImportMode(mode) {
+  state.importMode = mode;
+  var optWa = document.getElementById("impOptWa");
+  var optBsi = document.getElementById("impOptBsi");
+  var panelWa = document.getElementById("waImportPanel");
+  var panelBsi = document.getElementById("bsiImportPanel");
+  if (optWa) optWa.className = "jenis-opt" + (mode === "wa" ? " active-masuk" : "");
+  if (optBsi) optBsi.className = "jenis-opt" + (mode === "bsi" ? " active-mutasi" : "");
+  if (panelWa) panelWa.classList.toggle("hidden", mode !== "wa");
+  if (panelBsi) panelBsi.classList.toggle("hidden", mode !== "bsi");
+  state.waParsedRows = [];
+  var prevCard = document.getElementById("waPreviewCard");
+  if (prevCard) prevCard.classList.add("hidden");
+}
+
+function loadPdfJsLib() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise(function(resolve, reject) {
+    var script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    script.onload = function() {
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        resolve(window.pdfjsLib);
+      } else {
+        reject(new Error("Gagal memuat pembaca PDF."));
+      }
+    };
+    script.onerror = function() {
+      reject(new Error("Tidak bisa memuat library PDF. Periksa koneksi internet atau tempel teks manual."));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+async function handleBsiPdfUpload(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  showToast("Membaca PDF Rekening Koran BSI...");
+  try {
+    var pdfjs = await loadPdfJsLib();
+    var buf = await file.arrayBuffer();
+    var pdf = await pdfjs.getDocument({ data: buf }).promise;
+    var allLines = [];
+
+    for (var p = 1; p <= pdf.numPages; p++) {
+      var page = await pdf.getPage(p);
+      var tc = await page.getTextContent();
+      var rowsByY = {};
+      tc.items.forEach(function(item) {
+        var str = String(item.str || "").trim();
+        if (!str) return;
+        var yKey = Math.round(item.transform[5] / 3) * 3;
+        if (!rowsByY[yKey]) rowsByY[yKey] = [];
+        rowsByY[yKey].push({ x: item.transform[4], str: str });
+      });
+      var yKeys = Object.keys(rowsByY).map(Number).sort(function(a, b) { return b - a; });
+      yKeys.forEach(function(yk) {
+        var lineStr = rowsByY[yk].sort(function(a, b) { return a.x - b.x; }).map(function(it) { return it.str; }).join(" ");
+        allLines.push(lineStr);
+      });
+    }
+
+    var textOut = allLines.join("\n");
+    var ta = document.getElementById("bsiImportText");
+    if (ta) ta.value = textOut;
+    parseBsiMutation();
+  } catch (err) {
+    showToast(err.message || "Gagal membaca file PDF.");
+  }
+}
+
+function parseBankDecimalAmount(token) {
+  if (!token) return 0;
+  var clean = String(token).replace(/-$/, "").trim();
+  // Format BSI AS: 1,000,000.00 atau 77.65
+  if (/^\d{1,3}(,\d{3})*(\.\d{1,2})?$/.test(clean) || /^\d+\.\d{1,2}$/.test(clean)) {
+    return Number(clean.replace(/,/g, ""));
+  }
+  // Format ID: 1.000.000,00
+  if (/^\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(clean)) {
+    return Number(clean.replace(/\./g, "").replace(",", "."));
+  }
+  return parseRupiahText(clean);
+}
+
+function parseBsiMutation() {
+  var rawText = document.getElementById("bsiImportText") ? document.getElementById("bsiImportText").value : "";
+  if (!rawText.trim()) {
+    showToast("Upload PDF atau tempel teks mutasi rekening BSI terlebih dahulu.");
+    return;
+  }
+
+  var bsiDompet = document.getElementById("bsiDompet") ? document.getElementById("bsiDompet").value : "Rekening Kesehatan";
+  var bsiUnit = document.getElementById("bsiUnit") ? document.getElementById("bsiUnit").value : "Ambulance";
+  var mutasiTarget = document.getElementById("bsiMutasiTarget") ? document.getElementById("bsiMutasiTarget").value : "Rekening Yayasan";
+  var skipAdminRev = document.getElementById("bsiSkipAdminReversal") && document.getElementById("bsiSkipAdminReversal").checked;
+  var includeBonus = !document.getElementById("bsiIncludeBonus") || document.getElementById("bsiIncludeBonus").checked;
+
+  // Gabung teks per baris transaksi berdasarkan pola "No DD-MM-YYYY" atau "DD-MM-YYYY HH.MM"
+  var normalized = rawText.replace(/\r?\n/g, " ").replace(/\s+/g, " ");
+  var chunks = normalized.split(/(?=(?:\b\d+\s+)?\b\d{2}-\d{2}-\d{4}\s+\d{2}\.\d{2}\b)/);
+
+  var parsed = [];
+  chunks.forEach(function(chunk) {
+    chunk = chunk.trim();
+    var dm = chunk.match(/^(?:\d+\s+)?(\d{2})-(\d{2})-(\d{4})\s+\d{2}\.\d{2}\b([\s\S]*)$/);
+    if (!dm) return;
+
+    var isoDate = dm[3] + "-" + dm[2] + "-" + dm[1];
+    var rest = dm[4].trim();
+
+    // Cari pasangan Nominal[-]? + Saldo Riil + Kode di ujung baris transaksi
+    var numMatches = rest.match(/\d[\d.,]*\.\d{2}-?|\d[\d.,]*,\d{2}-?/g);
+    if (!numMatches || numMatches.length < 2) return;
+
+    var amtToken = numMatches[numMatches.length - 2];
+    var isDebit = /-$/.test(amtToken);
+    var nominal = parseBankDecimalAmount(amtToken);
+    if (!nominal || nominal <= 0) return;
+
+    var tailCodeMatch = rest.match(/\b(\d{3})\s*$/);
+    var txCode = tailCodeMatch ? tailCodeMatch[1] : "";
+
+    var bodyDesc = rest.slice(0, rest.lastIndexOf(amtToken)).trim();
+    var jenis = isDebit ? "Pengeluaran" : "Pemasukan";
+    var kategori = isDebit ? "Lainnya" : "Donasi / Infaq";
+    var penerima = "";
+    var keterangan = "";
+    var domSumber = isDebit ? bsiDompet : "";
+    var domTujuan = isDebit ? "" : bsiDompet;
+
+    if (/biaya\s*administrasi/i.test(bodyDesc)) {
+      if (!isDebit && txCode === "962" && skipAdminRev) return;
+      if (isDebit) {
+        jenis = "Pengeluaran";
+        kategori = "Lainnya";
+        keterangan = "Biaya Administrasi Bank BSI";
+      } else {
+        jenis = "Pemasukan";
+        kategori = "Lainnya";
+        keterangan = "Koreksi Biaya Administrasi Bank BSI";
+      }
+    } else if (/bagi\s*hasil|bonus/i.test(bodyDesc)) {
+      if (!includeBonus) return;
+      jenis = "Pemasukan";
+      kategori = "Lainnya";
+      keterangan = "Bagi Hasil / Bonus Bank BSI";
+    } else if (isDebit && /trf\s*ke\s*-/i.test(bodyDesc)) {
+      jenis = "Mutasi";
+      kategori = "Transfer Antar Rekening";
+      domSumber = bsiDompet;
+      domTujuan = mutasiTarget;
+      var trfKeIdx = bodyDesc.search(/(?:op\s*ambulance\s*-\s*)?trf\s*ke\s*-/i);
+      keterangan = trfKeIdx !== -1 ? bodyDesc.slice(trfKeIdx).trim() : bodyDesc;
+    } else if (!isDebit) {
+      var bifastM = bodyDesc.match(/BIFAST\s*-\s*TRF\s*Dari\s*-\s*([^-]+?)\s*-\s*([A-Z0-9\s.'",]+)$/i);
+      var trfDariM = bodyDesc.match(/TRF\s*Dari\s*-\s*(\d+)\s*-\s*([A-Z0-9\s.'",]+)$/i);
+      if (bifastM) {
+        var bankSrc = bifastM[1].trim();
+        penerima = bifastM[2].trim();
+        keterangan = "Transfer via " + bankSrc;
+      } else if (trfDariM) {
+        penerima = trfDariM[2].trim();
+        keterangan = "Transfer Masuk (" + trfDariM[1].trim() + ")";
+      } else {
+        keterangan = bodyDesc.slice(0, 80);
+      }
+    } else {
+      kategori = guessExpenseCategory(bodyDesc);
+      keterangan = bodyDesc.slice(0, 100);
+    }
+
+    parsed.push({
+      tanggal: isoDate,
+      jenis: jenis,
+      unit: bsiUnit,
+      kategori: kategori,
+      dompet_sumber: domSumber,
+      dompet_tujuan: domTujuan,
+      nominal: nominal,
+      penerima: penerima,
+      keterangan: keterangan
+    });
+  });
+
+  state.importMode = "bsi";
+  state.waParsedRows = parsed;
+  if (!parsed.length) {
+    document.getElementById("waPreviewCard").classList.add("hidden");
+    showToast("Tidak ada mutasi BSI yang terbaca. Pastikan file atau teks benar.");
+    return;
+  }
+
+  document.getElementById("waPreviewCard").classList.remove("hidden");
+  renderWaPreview();
+  showToast("Berhasil membaca " + parsed.length + " mutasi rekening BSI.");
 }

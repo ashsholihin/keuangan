@@ -1025,3 +1025,37 @@ th {
   text-align: right;
   white-space: nowrap;
 }
+
+/* Log Giat Ambulance */
+.amb-log-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: #ffffff;
+}
+
+.amb-log-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.amb-log-route {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.amb-log-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.badge-amb-emg { background: #fee2e2; color: #b91c1c; }
+.badge-amb-info { background: #e0f2fe; color: #0369a1; }
+.badge-amb-sos { background: #dcfce7; color: #15803d; }

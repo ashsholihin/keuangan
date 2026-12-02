@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202y">
+  <link rel="stylesheet" href="style.css?v=20261202z">
 </head>
 <body>
 
@@ -98,14 +98,20 @@
         <button class="tab-btn depot-only hidden" data-tab="tabDepotWa" onclick="switchTab('tabDepotWa', this)">
           <i class="fa-brands fa-whatsapp"></i> WA
         </button>
+        <button class="tab-btn ambulance-only hidden" data-tab="tabAmbGiat" onclick="switchTab('tabAmbGiat', this)">
+          <i class="fa-solid fa-truck-medical"></i> Giat
+        </button>
+        <button class="tab-btn ambulance-only hidden" data-tab="tabAmbKeluar" onclick="switchTab('tabAmbKeluar', this)">
+          <i class="fa-solid fa-receipt"></i> Keluar
+        </button>
         <button class="tab-btn active" data-tab="tabRingkasan" onclick="switchTab('tabRingkasan', this)">
           <i class="fa-solid fa-chart-pie"></i> Ringkasan
         </button>
-        <button class="tab-btn non-depot-only" data-tab="tabInput" onclick="switchTab('tabInput', this)">
+        <button class="tab-btn standard-unit-only" data-tab="tabInput" onclick="switchTab('tabInput', this)">
           <i class="fa-solid fa-plus-circle"></i> Catat
         </button>
-        <button class="tab-btn non-depot-only" data-tab="tabImportWa" onclick="switchTab('tabImportWa', this)">
-          <i class="fa-brands fa-whatsapp"></i> Import WA
+        <button class="tab-btn standard-unit-only" data-tab="tabImportWa" onclick="switchTab('tabImportWa', this)">
+          <i class="fa-solid fa-file-import"></i> Import
         </button>
         <button class="tab-btn" data-tab="tabRiwayat" onclick="switchTab('tabRiwayat', this)">
           <i class="fa-solid fa-file-invoice"></i> Laporan
@@ -123,6 +129,7 @@
       </div>
 
       <div class="depot-mini-stats hidden" id="depotSummaryCards"></div>
+      <div class="depot-mini-stats hidden" id="ambSummaryCards"></div>
 
       <!-- TAB DEPOT 1: JUALAN (KASIR) -->
       <section id="tabDepotJual" class="tab-panel hidden">
@@ -278,6 +285,154 @@
             </button>
           </div>
           <textarea id="depotWaOutput" rows="10" class="hidden"></textarea>
+        </div>
+      </section>
+
+      <!-- TAB AMBULANCE 1: LOG GIAT / PERJALANAN -->
+      <section id="tabAmbGiat" class="tab-panel hidden">
+        <div class="card" style="padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+            <strong style="font-size:14px;"><i class="fa-solid fa-truck-medical text-red"></i> Catat Giat Ambulance</strong>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleAmbImportBox()">
+              <i class="fa-brands fa-whatsapp text-green"></i> Import WA
+            </button>
+          </div>
+
+          <div id="ambImportWrap" class="hidden" style="margin-bottom:12px; padding:10px; background:#f8fafc; border:1px dashed var(--border); border-radius:10px;">
+            <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">
+              Tempel daftar catatan WA (misal format <code>3 okt / 1. Antar PASIEN ...</code>) untuk langsung masuk ke log giat.
+            </div>
+            <div class="form-row-2" style="margin-bottom:6px;">
+              <div>
+                <label for="ambImportYear" style="font-size:11.5px; font-weight:600; color:var(--muted);">Tahun Catatan</label>
+                <input type="number" id="ambImportYear" min="2020" max="2099">
+              </div>
+              <div style="display:flex; align-items:flex-end;">
+                <button type="button" class="btn btn-dark btn-sm btn-block" onclick="parseAmbWaLog()">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Log WA
+                </button>
+              </div>
+            </div>
+            <textarea id="ambImportText" rows="5" placeholder="Tempel teks daftar perjalanan Ambulance di sini..."></textarea>
+            <div id="ambImportPreviewWrap" class="hidden" style="margin-top:8px;">
+              <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Terbaca <span id="ambImportCount">0</span> giat:</div>
+              <div id="ambImportPreviewList" style="max-height:220px; overflow-y:auto; margin-bottom:8px;"></div>
+              <button type="button" class="btn btn-primary btn-sm btn-block" id="btnSaveAmbBatch" onclick="submitAmbBatch()">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Semua Giat ke Sheets
+              </button>
+            </div>
+          </div>
+
+          <div class="pos-chip-row" id="ambGiatChips" style="margin-bottom:10px;">
+            <button type="button" class="pos-chip active" onclick="pickAmbGiatType(this, 'Antar Pasien')">Antar Pasien</button>
+            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Emergency')">Emergency</button>
+            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Rujuk')">Rujuk</button>
+            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Jemput Pasien')">Jemput Pasien</button>
+            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Mobilisasi')">Mobilisasi</button>
+            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Giat Sosial / Dakwah')">Giat Sosial / Dakwah</button>
+          </div>
+
+          <form id="ambGiatForm" onsubmit="submitAmbGiat(event)">
+            <input type="hidden" id="ambJenisGiat" value="Antar Pasien">
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="ambGiatTanggal">Tanggal</label>
+              <input type="date" id="ambGiatTanggal" required>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambAsal">Asal / Kec</label>
+                <input type="text" id="ambAsal" value="kec Eromoko" placeholder="misal: kec Eromoko">
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambTujuan">Tujuan / RS</label>
+                <input type="text" id="ambTujuan" required placeholder="misal: RSUD Wonogiri">
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambPasien">Nama Pasien (Opsional)</label>
+                <input type="text" id="ambPasien" placeholder="misal: Ibu Tikem">
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambAlamat">Alamat / Dusun (Opsional)</label>
+                <input type="text" id="ambAlamat" placeholder="misal: Kragilan">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="ambKet">Keterangan (Opsional)</label>
+              <input type="text" id="ambKet" placeholder="contoh: kontrol / terapi / pasca opname">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnAmbSaveGiat">
+              <i class="fa-solid fa-save"></i> Simpan Giat
+            </button>
+          </form>
+        </div>
+
+        <div class="card" style="padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <strong style="font-size:14px;"><i class="fa-solid fa-list-check"></i> Riwayat Giat (<span id="ambMonthCount">0</span>)</strong>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input type="month" id="ambFilterMonth" onchange="renderAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;">
+              <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('ambFilterMonth', 'ambWaOutput')">
+                <i class="fa-brands fa-whatsapp"></i> Salin WA
+              </button>
+            </div>
+          </div>
+          <textarea id="ambWaOutput" rows="8" class="hidden" style="margin-bottom:10px;"></textarea>
+          <div id="ambLogList"></div>
+        </div>
+      </section>
+
+      <!-- TAB AMBULANCE 2: KAS OPERASIONAL AMBULANCE -->
+      <section id="tabAmbKeluar" class="tab-panel hidden">
+        <div class="card" style="padding:12px;">
+          <div class="jenis-switch" style="grid-template-columns:1fr 1fr; margin-bottom:10px;">
+            <div class="jenis-opt active-keluar" id="ambOptKeluar" onclick="setAmbCashMode('Pengeluaran')">
+              <i class="fa-solid fa-arrow-up"></i> Pengeluaran Kas
+            </div>
+            <div class="jenis-opt" id="ambOptMasuk" onclick="setAmbCashMode('Pemasukan')">
+              <i class="fa-solid fa-arrow-down"></i> Pemasukan Tunai
+            </div>
+          </div>
+
+          <div class="pos-chip-row" id="ambExpChips" style="margin-bottom:10px;">
+            <button type="button" class="pos-chip active" onclick="pickAmbExpCat(this, 'BBM & Transport', 'Beli bensin / solar ambulance', false)">BBM Ambulance</button>
+            <button type="button" class="pos-chip" onclick="pickAmbExpCat(this, 'Perawatan Kendaraan', 'Servis / ganti oli / ban', false)">Servis / Oli</button>
+            <button type="button" class="pos-chip" onclick="pickAmbExpCat(this, 'BBM & Transport', 'Bayar tol / parkir RS', false)">Tol &amp; Parkir</button>
+            <button type="button" class="pos-chip" onclick="pickAmbExpCat(this, 'Perlengkapan & Bahan', 'Beli oksigen / alat P3K', false)">Alat Medis</button>
+            <button type="button" class="pos-chip" onclick="pickAmbExpCat(this, 'Konsumsi & Kegiatan', 'Konsumsi giat / pengawalan', false)">Konsumsi</button>
+            <button type="button" class="pos-chip" onclick="pickAmbExpCat(this, 'Lainnya', '', true)">Lainnya</button>
+          </div>
+
+          <form id="ambCashForm" onsubmit="submitAmbCash(event)">
+            <input type="hidden" id="ambCashJenis" value="Pengeluaran">
+            <input type="hidden" id="ambCashDompet" value="Kas Tunai Ambulance">
+            <input type="hidden" id="ambCashKategori" value="BBM & Transport">
+
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="ambCashTanggal">Tanggal</label>
+              <input type="date" id="ambCashTanggal" required>
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="ambCashNominal">Nominal (Rp)</label>
+              <input type="number" id="ambCashNominal" inputmode="numeric" min="1" required placeholder="contoh: 150000">
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="ambCashKet">Keterangan</label>
+              <input type="text" id="ambCashKet" required placeholder="contoh: Beli bensin / solar ambulance">
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="ambCashBukti">Foto Nota (Opsional)</label>
+              <input type="file" id="ambCashBukti" accept="image/*" onchange="previewAmbBukti(this)">
+              <div id="ambCashPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
+                <img id="ambCashPreviewImg" alt="Preview nota" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearAmbBukti()">Hapus Foto</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnAmbSaveCash">
+              <i class="fa-solid fa-save"></i> Simpan Pengeluaran
+            </button>
+          </form>
         </div>
       </section>
 
@@ -457,37 +612,98 @@
         </div>
       </section>
 
-      <!-- TAB 2B: IMPORT CHAT WA -->
+      <!-- TAB 2B: IMPORT CHAT WA / MUTASI BANK BSI -->
       <section id="tabImportWa" class="tab-panel hidden">
         <div class="card">
-          <div class="card-header">
-            <h2 class="card-title"><i class="fa-brands fa-whatsapp text-green"></i> Import Laporan dari Chat WhatsApp</h2>
-          </div>
-          <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
-            Tempel laporan bulanan WhatsApp (seperti format <em>Monthly Report Ash Shalihin Water</em> atau daftar pengeluaran bertanggal) di bawah ini. Aplikasi akan memecah pemasukan &amp; pengeluaran otomatis untuk Anda periksa sebelum disimpan.
-          </p>
-
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="waUnit">Unit / Program</label>
-              <select id="waUnit"></select>
+          <div class="jenis-switch bendahara-only hidden" style="grid-template-columns:1fr 1fr; margin-bottom:14px;">
+            <div class="jenis-opt active-masuk" id="impOptWa" onclick="setImportMode('wa')">
+              <i class="fa-brands fa-whatsapp"></i> Laporan WA Unit
             </div>
-            <div class="form-group">
-              <label for="waDompet">Dompet / Kas yang Menerima &amp; Mengeluarkan</label>
-              <select id="waDompet" onchange="if(state.waParsedRows.length) renderWaPreview()"></select>
+            <div class="jenis-opt" id="impOptBsi" onclick="setImportMode('bsi')">
+              <i class="fa-solid fa-building-columns"></i> Mutasi Rekening BSI
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="waImportText">Tempel Teks Laporan WhatsApp</label>
-            <textarea id="waImportText" rows="10" placeholder="Tempel pesan WhatsApp di sini..."></textarea>
+          <div id="waImportPanel">
+            <div class="card-header">
+              <h2 class="card-title"><i class="fa-brands fa-whatsapp text-green"></i> Import Laporan dari Chat WhatsApp</h2>
+            </div>
+            <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+              Tempel laporan bulanan WhatsApp (seperti format <em>Monthly Report Ash Shalihin Water</em> atau daftar pengeluaran bertanggal) di bawah ini. Aplikasi akan memecah pemasukan &amp; pengeluaran otomatis untuk Anda periksa sebelum disimpan.
+            </p>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="waUnit">Unit / Program</label>
+                <select id="waUnit"></select>
+              </div>
+              <div class="form-group">
+                <label for="waDompet">Dompet / Kas yang Menerima &amp; Mengeluarkan</label>
+                <select id="waDompet" onchange="if(state.waParsedRows.length) renderWaPreview()"></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="waImportText">Tempel Teks Laporan WhatsApp</label>
+              <textarea id="waImportText" rows="10" placeholder="Tempel pesan WhatsApp di sini..."></textarea>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-dark" onclick="parseWaReport()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Teks WA
+              </button>
+              <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
+            </div>
           </div>
 
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-dark" onclick="parseWaReport()">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Teks WA
-            </button>
-            <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
+          <div id="bsiImportPanel" class="hidden">
+            <div class="card-header">
+              <h2 class="card-title"><i class="fa-solid fa-building-columns text-blue"></i> Import Mutasi Rekening BSI</h2>
+            </div>
+            <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+              Upload file <strong>PDF Rekening Koran BSI</strong> langsung atau tempel teks mutasi. Sistem otomatis memisahkan donatur masuk, biaya admin bank, bagi hasil, dan transfer mutasi antar rekening yayasan.
+            </p>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="bsiDompet">Rekening Bank (Dompet)</label>
+                <select id="bsiDompet" onchange="if(state.waParsedRows.length) renderWaPreview()"></select>
+              </div>
+              <div class="form-group">
+                <label for="bsiUnit">Unit / Program Terkait</label>
+                <select id="bsiUnit"></select>
+              </div>
+              <div class="form-group">
+                <label for="bsiMutasiTarget">Tujuan Transfer Keluar (Mutasi)</label>
+                <select id="bsiMutasiTarget"></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="bsiPdfFile">Upload PDF Mutasi Rekening BSI (Otomatis Terbaca)</label>
+              <input type="file" id="bsiPdfFile" accept="application/pdf" onchange="handleBsiPdfUpload(this)">
+            </div>
+
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px; font-size:13px;">
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="bsiSkipAdminReversal" style="width:auto; min-height:auto;"> Abaikan koreksi balik admin (kode 962)
+              </label>
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="bsiIncludeBonus" checked style="width:auto; min-height:auto;"> Sertakan Bagi Hasil / Bonus bank
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label for="bsiImportText">Atau Tempel Teks / Copy-Paste Rekening Koran BSI</label>
+              <textarea id="bsiImportText" rows="7" placeholder="Teks PDF otomatis muncul di sini saat upload, atau paste manual mutasi BSI..."></textarea>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-dark" onclick="parseBsiMutation()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Mutasi BSI
+              </button>
+              <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
+            </div>
           </div>
         </div>
 
@@ -504,9 +720,9 @@
                 <tr>
                   <th>Tanggal</th>
                   <th>Jenis</th>
-                  <th>Kategori</th>
+                  <th>Kategori / Alur</th>
                   <th>Nominal (Rp)</th>
-                  <th>Keterangan</th>
+                  <th>Donatur &amp; Keterangan</th>
                   <th>Hapus</th>
                 </tr>
               </thead>
@@ -529,7 +745,30 @@
 
       <!-- TAB 3: RIWAYAT & VERIFIKASI -->
       <section id="tabRiwayat" class="tab-panel hidden">
-        <div class="card">
+        <div class="jenis-switch bendahara-only hidden no-print" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
+          <div class="jenis-opt active-masuk" id="lapOptKeuangan" onclick="setLaporanView('keuangan')">
+            <i class="fa-solid fa-file-invoice"></i> Transaksi Kas
+          </div>
+          <div class="jenis-opt" id="lapOptAmb" onclick="setLaporanView('ambulance')">
+            <i class="fa-solid fa-truck-medical"></i> Log Giat Ambulance
+          </div>
+        </div>
+
+        <div id="lapAmbCard" class="card hidden no-print" style="padding:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <strong style="font-size:15px;"><i class="fa-solid fa-truck-medical text-red"></i> Log Giat Ambulance (<span id="bendAmbMonthCount">0</span>)</strong>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <input type="month" id="bendAmbMonth" onchange="renderBendAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;">
+              <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('bendAmbMonth', 'bendAmbWaOutput')">
+                <i class="fa-brands fa-whatsapp"></i> Salin WA
+              </button>
+            </div>
+          </div>
+          <textarea id="bendAmbWaOutput" rows="8" class="hidden" style="margin-bottom:10px;"></textarea>
+          <div id="bendAmbLogList"></div>
+        </div>
+
+        <div id="lapKeuanganCard" class="card">
           <div class="card-header no-print">
             <h2 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Daftar Transaksi</h2>
             <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -743,7 +982,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "depot";</script>
-  <script src="config.js?v=20261202y"></script>
-  <script src="app.js?v=20261202y"></script>
+  <script src="config.js?v=20261202z"></script>
+  <script src="app.js?v=20261202z"></script>
 </body>
 </html>

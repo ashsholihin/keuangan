@@ -16,6 +16,7 @@ var SHEET_DOMPET = "Dompet";
 var SHEET_TRANSAKSI = "Transaksi";
 var SHEET_PENERIMA = "Penerima_Bantuan";
 var SHEET_REKAP = "Rekap_Otomatis";
+var SHEET_AMBULANCE = "Log_Ambulance";
 var DRIVE_FOLDER_NAME = "Bukti_Keuangan_Yayasan";
 
 var DEFAULT_UNITS = [
@@ -120,13 +121,37 @@ function setupSpreadsheet() {
     formatHeader(sPen, 6);
   }
 
-  // 5. Sheet Rekap_Otomatis (dinamis mengikuti jumlah dompet)
+  // 5. Sheet Log_Ambulance
+  ensureAmbulanceSheet(ss);
+
+  // 6. Sheet Rekap_Otomatis (dinamis mengikuti jumlah dompet)
   rebuildRekapSheet(ss);
 
-  // 6. Sheet/Tab terpisah untuk masing-masing Unit (sinkron otomatis dari tab Transaksi)
+  // 7. Sheet/Tab terpisah untuk masing-masing Unit (sinkron otomatis dari tab Transaksi)
   for (var idx = 0; idx < DEFAULT_UNITS.length; idx++) {
     ensureUnitSheet(ss, DEFAULT_UNITS[idx]);
   }
+}
+
+function ensureAmbulanceSheet(ss) {
+  var sAmb = ss.getSheetByName(SHEET_AMBULANCE);
+  if (!sAmb) {
+    sAmb = ss.insertSheet(SHEET_AMBULANCE);
+    sAmb.appendRow([
+      "id",
+      "waktu_input",
+      "tanggal",
+      "jenis_giat",
+      "asal",
+      "tujuan",
+      "pasien",
+      "alamat",
+      "keterangan",
+      "diinput_oleh"
+    ]);
+    formatHeader(sAmb, 10);
+  }
+  return sAmb;
 }
 
 function rebuildRekapSheet(ss) {
@@ -260,6 +285,8 @@ function ensureReady() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss.getSheetByName(SHEET_USERS) || !ss.getSheetByName(SHEET_TRANSAKSI)) {
     setupSpreadsheet();
+  } else if (!ss.getSheetByName(SHEET_AMBULANCE)) {
+    ensureAmbulanceSheet(ss);
   }
 }
 
@@ -442,12 +469,16 @@ function doPost(e) {
         });
       }
 
+      var canSeeAmb = authUser.role === "bendahara" || authUser.unit === "Ambulance";
+      var logAmbulance = canSeeAmb ? sheetToObjects(SHEET_AMBULANCE) : [];
+
       return jsonResponse({
         ok: true,
         user: authUser,
         dompet: dompet,
         allDompetNames: allDompetNames,
         transaksi: transaksi,
+        log_ambulance: logAmbulance,
         penerima: penerima,
         users: users,
         units: DEFAULT_UNITS
@@ -670,6 +701,93 @@ function doPost(e) {
       sDomAdd.appendRow([newDid, domNama, domUnit, Number(dom.saldo_awal || 0)]);
       rebuildRekapSheet(ssDom);
       return jsonResponse({ ok: true, id: newDid });
+    }
+
+    if (action === "addLogAmbulance") {
+      if (authUser.role !== "bendahara" && authUser.unit !== "Ambulance") {
+        return jsonResponse({ ok: false, error: "Akses khusus PJ Ambulance / Bendahara." });
+      }
+      var gp = body.payload || {};
+      if (!gp.tanggal || !gp.jenis_giat) {
+        return jsonResponse({ ok: false, error: "Tanggal dan jenis giat wajib diisi." });
+      }
+      var ssAmb = SpreadsheetApp.getActiveSpreadsheet();
+      var tzAmb = ssAmb.getSpreadsheetTimeZone();
+      var nowAmb = new Date();
+      var ambId = "AMB-" + Utilities.formatDate(nowAmb, tzAmb, "yyyyMMddHHmmss") + "-" + Math.floor(100 + Math.random() * 900);
+      var waktuAmb = Utilities.formatDate(nowAmb, tzAmb, "yyyy-MM-dd HH:mm:ss");
+      var sAmbAdd = ensureAmbulanceSheet(ssAmb);
+      sAmbAdd.appendRow([
+        ambId,
+        waktuAmb,
+        gp.tanggal,
+        gp.jenis_giat || "",
+        gp.asal || "",
+        gp.tujuan || "",
+        gp.pasien || "",
+        gp.alamat || "",
+        gp.keterangan || "",
+        authUser.nama
+      ]);
+      return jsonResponse({ ok: true, id: ambId });
+    }
+
+    if (action === "addBatchLogAmbulance") {
+      if (authUser.role !== "bendahara" && authUser.unit !== "Ambulance") {
+        return jsonResponse({ ok: false, error: "Akses khusus PJ Ambulance / Bendahara." });
+      }
+      var ambItems = body.items || [];
+      if (!ambItems.length) {
+        return jsonResponse({ ok: false, error: "Daftar giat kosong." });
+      }
+      var ssAmbB = SpreadsheetApp.getActiveSpreadsheet();
+      var tzAmbB = ssAmbB.getSpreadsheetTimeZone();
+      var nowAmbB = new Date();
+      var waktuAmbB = Utilities.formatDate(nowAmbB, tzAmbB, "yyyy-MM-dd HH:mm:ss");
+      var stampAmbB = Utilities.formatDate(nowAmbB, tzAmbB, "yyyyMMddHHmmss");
+      var ambRows = [];
+      for (var ai = 0; ai < ambItems.length; ai++) {
+        var itA = ambItems[ai];
+        if (!itA.tanggal || !itA.jenis_giat) continue;
+        var aId = "AMB-" + stampAmbB + "-" + ("0" + (ai + 1)).slice(-2) + "-" + Math.floor(10 + Math.random() * 90);
+        ambRows.push([
+          aId,
+          waktuAmbB,
+          itA.tanggal,
+          itA.jenis_giat || "",
+          itA.asal || "",
+          itA.tujuan || "",
+          itA.pasien || "",
+          itA.alamat || "",
+          itA.keterangan || "",
+          authUser.nama
+        ]);
+      }
+      if (!ambRows.length) {
+        return jsonResponse({ ok: false, error: "Tidak ada baris giat valid untuk disimpan." });
+      }
+      var sAmbBatch = ensureAmbulanceSheet(ssAmbB);
+      sAmbBatch.getRange(sAmbBatch.getLastRow() + 1, 1, ambRows.length, 10).setValues(ambRows);
+      return jsonResponse({ ok: true, count: ambRows.length });
+    }
+
+    if (action === "deleteLogAmbulance") {
+      if (authUser.role !== "bendahara" && authUser.unit !== "Ambulance") {
+        return jsonResponse({ ok: false, error: "Akses ditolak." });
+      }
+      var delAmbId = body.id;
+      var ambList = sheetToObjects(SHEET_AMBULANCE);
+      var sAmbDel = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_AMBULANCE);
+      for (var da = 0; da < ambList.length; da++) {
+        if (ambList[da].id === delAmbId) {
+          if (authUser.role !== "bendahara" && ambList[da].diinput_oleh !== authUser.nama) {
+            return jsonResponse({ ok: false, error: "Anda tidak berhak menghapus log giat ini." });
+          }
+          sAmbDel.deleteRow(ambList[da]._row);
+          return jsonResponse({ ok: true });
+        }
+      }
+      return jsonResponse({ ok: false, error: "Data giat tidak ditemukan." });
     }
 
     return jsonResponse({ ok: false, error: "Aksi tidak dikenali: " + action });
