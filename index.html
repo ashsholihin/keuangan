@@ -478,12 +478,17 @@
         <div class="card">
           <div class="card-header">
             <h2 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Daftar Transaksi</h2>
-            <button class="btn btn-outline btn-sm" onclick="exportCSV()">
-              <i class="fa-solid fa-file-csv"></i> Export CSV
-            </button>
+            <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-dark btn-sm" onclick="window.print()">
+                <i class="fa-solid fa-print"></i> Cetak Laporan
+              </button>
+              <button class="btn btn-outline btn-sm" onclick="exportCSV()">
+                <i class="fa-solid fa-file-csv"></i> Export CSV
+              </button>
+            </div>
           </div>
 
-          <div class="filter-bar" style="margin-bottom:14px;">
+          <div class="filter-bar no-print" style="margin-bottom:14px;">
             <input type="month" id="filterTrxMonth" onchange="renderRiwayat()">
             <select id="filterTrxUnit" onchange="renderRiwayat()"></select>
             <select id="filterTrxJenis" onchange="renderRiwayat()">
@@ -508,13 +513,15 @@
                   <th>Tanggal</th>
                   <th>Unit & Kategori</th>
                   <th>Alur Kas</th>
-                  <th>Nominal</th>
+                  <th>Pemasukan</th>
+                  <th>Pengeluaran</th>
                   <th>Keterangan / Bukti</th>
                   <th>Status</th>
                   <th class="no-print">Aksi</th>
                 </tr>
               </thead>
               <tbody id="trxTableBody"></tbody>
+              <tfoot id="trxTableFoot"></tfoot>
             </table>
           </div>
         </div>

@@ -155,13 +155,20 @@ function setupSpreadsheet() {
 
   // 6. Sheet/Tab terpisah untuk masing-masing Unit (sinkron otomatis dari tab Transaksi)
   for (var idx = 0; idx < DEFAULT_UNITS.length; idx++) {
-    ensureUnitSheet(ss, DEFAULT_UNITS[idx]);
+    ensureUnitSheet(ss, DEFAULT_UNITS[idx], true);
   }
 }
 
-function ensureUnitSheet(ss, unitName) {
-  if (!unitName || ss.getSheetByName(unitName)) return;
-  var sUnit = ss.insertSheet(unitName);
+function ensureUnitSheet(ss, unitName, refreshLayout) {
+  if (!unitName) return;
+  var sUnit = ss.getSheetByName(unitName);
+  if (sUnit && !refreshLayout) return;
+  if (!sUnit) {
+    sUnit = ss.insertSheet(unitName);
+  } else {
+    sUnit.clear();
+  }
+
   sUnit.getRange("A1").setValue("LAPORAN KEUANGAN UNIT: " + String(unitName).toUpperCase());
   sUnit.getRange("A1").setFontWeight("bold").setFontSize(12);
 
@@ -175,7 +182,7 @@ function ensureUnitSheet(ss, unitName) {
   sUnit.getRange("D2").setNumberFormat("#,##0");
   sUnit.getRange("F2").setNumberFormat("#,##0");
 
-  sUnit.getRange("A4:O4").setValues([[
+  sUnit.getRange("A4:Q4").setValues([[
     "ID",
     "Waktu Input",
     "Tanggal",
@@ -184,7 +191,9 @@ function ensureUnitSheet(ss, unitName) {
     "Kategori",
     "Dompet Sumber",
     "Dompet Tujuan",
-    "Nominal",
+    "Pemasukan",
+    "Pengeluaran",
+    "Mutasi",
     "Keterangan",
     "Penerima",
     "Bukti URL",
@@ -192,11 +201,13 @@ function ensureUnitSheet(ss, unitName) {
     "Diinput Oleh",
     "Diverifikasi Oleh"
   ]]);
-  formatHeaderRow(sUnit, 4, 15);
+  formatHeaderRow(sUnit, 4, 17);
   sUnit.setFrozenRows(4);
 
-  sUnit.getRange("A5").setFormula('=IFERROR(FILTER(Transaksi!A2:O, Transaksi!E2:E="' + unitName + '"), "Belum ada transaksi")');
-  sUnit.getRange("I5:I").setNumberFormat("#,##0");
+  sUnit.getRange("A5").setFormula(
+    '=IFERROR(FILTER({Transaksi!A2:H, ARRAYFORMULA(IF(Transaksi!D2:D="Pemasukan", Transaksi!I2:I, 0)), ARRAYFORMULA(IF(Transaksi!D2:D="Pengeluaran", Transaksi!I2:I, 0)), ARRAYFORMULA(IF(Transaksi!D2:D="Mutasi", Transaksi!I2:I, 0)), Transaksi!J2:O}, Transaksi!E2:E="' + unitName + '"), "Belum ada transaksi")'
+  );
+  sUnit.getRange("I5:K").setNumberFormat("#,##0");
 }
 
 function formatHeader(sheet, colCount) {
