@@ -739,7 +739,8 @@ th {
   }
 }
 
-.print-only {
+.print-only,
+.print-doc {
   display: none;
 }
 
@@ -750,9 +751,17 @@ th {
   .print-only {
     display: block !important;
   }
+  body.custom-print-mode #authScreen,
+  body.custom-print-mode #appScreen {
+    display: none !important;
+  }
+  body.custom-print-mode #printOnlyDoc {
+    display: block !important;
+  }
   body {
     background: #fff;
     font-size: 12px;
+    color: #0f172a;
   }
   .container {
     margin: 0;
@@ -775,17 +784,88 @@ th {
   th, td {
     border: none;
     border-bottom: 1px solid #e2e8f0;
-    padding: 7px 6px;
+    padding: 6px;
   }
   th {
     background: transparent !important;
     border-bottom: 1.5px solid #0f172a;
     color: #0f172a;
-    font-size: 11px;
+    font-size: 10.5px;
   }
   .num-col {
     text-align: right;
     white-space: nowrap;
+  }
+  .print-header {
+    border-bottom: 2px solid #0f172a;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  .print-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .print-kpi {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 7px 10px;
+  }
+  .print-kpi-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: #64748b;
+    font-weight: 700;
+  }
+  .print-kpi-val {
+    font-size: 13px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .print-sign-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    margin-top: 28px;
+    page-break-inside: avoid;
+  }
+  .print-sign-box {
+    text-align: center;
+    font-size: 11.5px;
+  }
+  .print-sign-space {
+    height: 60px;
+  }
+  .print-page-break {
+    page-break-before: always;
+  }
+  .print-nota-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+  .print-nota-card {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px;
+    page-break-inside: avoid;
+  }
+  .print-nota-card img {
+    width: 100%;
+    max-height: 290px;
+    object-fit: contain;
+    margin-top: 6px;
+    border-radius: 4px;
+  }
+  .receipt-box {
+    border: 1.5px solid #0f172a;
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+  .receipt-table td {
+    padding: 5px 4px;
+    border-bottom: 1px dashed #cbd5e1;
   }
 }
 

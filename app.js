@@ -620,7 +620,7 @@ function renderRiwayat() {
     else if (t.jenis === "Pengeluaran") alur = escapeHtml(t.dompet_sumber);
     else alur = "Mutasi " + formatRp(nom) + ": " + escapeHtml(t.dompet_sumber) + " &rarr; " + escapeHtml(t.dompet_tujuan);
 
-    var aksiHtml = "";
+    var aksiHtml = '<button class="btn btn-outline btn-sm" onclick="printSingleReceipt(\'' + escapeHtml(t.id) + '\')" title="Cetak Bukti / Kuitansi"><i class="fa-solid fa-print"></i></button> ';
     if (isBendahara && t.status === "Pending") {
       aksiHtml += '<button class="btn btn-success-soft btn-sm" onclick="verifyTrx(\'' + escapeHtml(t.id) + '\', \'Disetujui\')" title="Setujui"><i class="fa-solid fa-check"></i></button> ';
       aksiHtml += '<button class="btn btn-outline btn-sm" onclick="verifyTrx(\'' + escapeHtml(t.id) + '\', \'Ditolak\')" title="Tolak"><i class="fa-solid fa-xmark"></i></button> ';
@@ -1750,4 +1750,275 @@ function generateDepotDailyWaText() {
   } else {
     showToast("Daily Report siap disalin di kotak bawah.");
   }
+}
+
+// =========================
+// CETAK LAPORAN AKUNTANSI & BUKTI TRANSAKSI
+// =========================
+function getDriveImageUrl(url) {
+  if (!url) return "";
+  var m = String(url).match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (m && m[1]) {
+    return "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w1000";
+  }
+  return url;
+}
+
+function terbilang(n) {
+  n = Math.floor(Math.abs(Number(n || 0)));
+  if (n === 0) return "Nol";
+  var satuan = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+  function conv(x) {
+    if (x < 12) return satuan[x];
+    if (x < 20) return conv(x - 10) + " Belas";
+    if (x < 100) return conv(Math.floor(x / 10)) + " Puluh" + (x % 10 ? " " + conv(x % 10) : "");
+    if (x < 200) return "Seratus" + (x - 100 ? " " + conv(x - 100) : "");
+    if (x < 1000) return conv(Math.floor(x / 100)) + " Ratus" + (x % 100 ? " " + conv(x % 100) : "");
+    if (x < 2000) return "Seribu" + (x - 1000 ? " " + conv(x - 1000) : "");
+    if (x < 1000000) return conv(Math.floor(x / 1000)) + " Ribu" + (x % 1000 ? " " + conv(x % 1000) : "");
+    if (x < 1000000000) return conv(Math.floor(x / 1000000)) + " Juta" + (x % 1000000 ? " " + conv(x % 1000000) : "");
+    return conv(Math.floor(x / 1000000000)) + " Miliar" + (x % 1000000000 ? " " + conv(x % 1000000000) : "");
+  }
+  return conv(n);
+}
+
+function computeOpeningBalance(month, targetUnit) {
+  var isBendahara = state.user.role === "bendahara";
+  var startBal = 0;
+
+  state.dompet.forEach(function(d) {
+    if (!targetUnit || targetUnit === "Semua Unit") {
+      startBal += Number(d.saldo_awal || 0);
+    } else if (d.unit_terkait === targetUnit) {
+      startBal += Number(d.saldo_awal || 0);
+    }
+  });
+
+  if (month) {
+    var cutoff = month + "-01";
+    state.transaksi.forEach(function(t) {
+      if (t.status === "Ditolak" || t.jenis === "Mutasi") return;
+      if (targetUnit && targetUnit !== "Semua Unit" && t.unit !== targetUnit) return;
+      if (!isBendahara && t.unit !== state.user.unit) return;
+      if (String(t.tanggal) < cutoff) {
+        var nom = Number(t.nominal || 0);
+        if (t.jenis === "Pemasukan") startBal += nom;
+        else if (t.jenis === "Pengeluaran") startBal -= nom;
+      }
+    });
+  }
+  return startBal;
+}
+
+function waitImagesAndPrint(containerEl) {
+  document.body.classList.add("custom-print-mode");
+  var imgs = Array.prototype.slice.call(containerEl.querySelectorAll("img"));
+  var promises = imgs.map(function(img) {
+    if (img.complete) return Promise.resolve();
+    return new Promise(function(resolve) {
+      img.onload = resolve;
+      img.onerror = resolve;
+    });
+  });
+
+  var cleanup = function() {
+    document.body.classList.remove("custom-print-mode");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+
+  var timeout = new Promise(function(resolve) { setTimeout(resolve, 4000); });
+  Promise.race([Promise.all(promises), timeout]).then(function() {
+    window.print();
+    setTimeout(cleanup, 1000);
+  });
+}
+
+function printLaporanFormal() {
+  var isBendahara = state.user.role === "bendahara";
+  var month = document.getElementById("filterTrxMonth").value;
+  var filterUnit = document.getElementById("filterTrxUnit").value;
+  var targetUnit = filterUnit || (isBendahara ? "Semua Unit" : state.user.unit);
+  var includeNotas = document.getElementById("chkPrintNotas") && document.getElementById("chkPrintNotas").checked;
+
+  // Urutkan kronologis dari tanggal paling awal (standar akuntansi) & kecualikan Ditolak
+  var rows = getFilteredTransaksi()
+    .filter(function(t) { return t.status !== "Ditolak"; })
+    .sort(function(a, b) {
+      if (a.tanggal < b.tanggal) return -1;
+      if (a.tanggal > b.tanggal) return 1;
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+  var saldoAwal = computeOpeningBalance(month, targetUnit);
+  var runningSaldo = saldoAwal;
+  var sumMasuk = 0;
+  var sumKeluar = 0;
+  var pendingCount = 0;
+  var notaItems = [];
+  var tbodyHtml = "";
+
+  if (month) {
+    tbodyHtml +=
+      '<tr style="background:#f8fafc;">' +
+        "<td>" + escapeHtml(formatTanggalIndo(month + "-01")) + "</td>" +
+        "<td><em>Saldo Awal Periode</em></td>" +
+        '<td class="num-col">-</td>' +
+        '<td class="num-col">-</td>' +
+        '<td class="num-col"><strong>' + formatRp(saldoAwal) + "</strong></td>" +
+      "</tr>";
+  }
+
+  rows.forEach(function(t) {
+    if (t.status === "Pending") pendingCount++;
+    var nom = Number(t.nominal || 0);
+    var pIn = "-";
+    var pOut = "-";
+
+    if (t.jenis === "Pemasukan") {
+      sumMasuk += nom;
+      runningSaldo += nom;
+      pIn = '<span class="text-green">' + formatRp(nom) + "</span>";
+    } else if (t.jenis === "Pengeluaran") {
+      sumKeluar += nom;
+      runningSaldo -= nom;
+      pOut = '<span class="text-red">' + formatRp(nom) + "</span>";
+    }
+
+    var prefix = (isBendahara && !filterUnit) ? "[" + escapeHtml(t.unit) + "] " : "";
+    var ket = (t.penerima ? escapeHtml(t.penerima) + " — " : "") + escapeHtml(t.keterangan || t.kategori);
+    if (t.jenis === "Mutasi") {
+      ket = "Mutasi " + formatRp(nom) + ": " + escapeHtml(t.dompet_sumber) + " &rarr; " + escapeHtml(t.dompet_tujuan);
+    }
+
+    tbodyHtml +=
+      "<tr>" +
+        '<td style="white-space:nowrap;">' + escapeHtml(formatTanggalIndo(t.tanggal)) + "</td>" +
+        "<td>" + prefix + ket + "</td>" +
+        '<td class="num-col">' + pIn + "</td>" +
+        '<td class="num-col">' + pOut + "</td>" +
+        '<td class="num-col">' + formatRp(runningSaldo) + "</td>" +
+      "</tr>";
+
+    if (t.bukti_url) {
+      notaItems.push({
+        tanggal: formatTanggalIndo(t.tanggal),
+        ket: (t.unit ? t.unit + " - " : "") + (t.keterangan || t.kategori),
+        nominal: nom,
+        jenis: t.jenis,
+        url: getDriveImageUrl(t.bukti_url)
+      });
+    }
+  });
+
+  var saldoAkhir = saldoAwal + sumMasuk - sumKeluar;
+  var namaYayasan = (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN) || "Sistem Keuangan Yayasan";
+  var labelPeriode = month || "Semua Periode";
+
+  var html =
+    '<div class="print-header">' +
+      '<h2 style="font-size:16px; margin-bottom:2px;">' + escapeHtml(namaYayasan.toUpperCase()) + "</h2>" +
+      '<div style="font-size:12px; color:#475569;">Laporan Keuangan (Buku Kas) &bull; Unit: <strong>' + escapeHtml(targetUnit) + "</strong> &bull; Periode: <strong>" + escapeHtml(labelPeriode) + "</strong> &bull; Dicetak: " + escapeHtml(formatTanggalIndo(todayISO())) + "</div>" +
+    "</div>" +
+    '<div class="print-kpi-row">' +
+      '<div class="print-kpi"><div class="print-kpi-label">Saldo Awal</div><div class="print-kpi-val">' + formatRp(saldoAwal) + "</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Total Pemasukan</div><div class="print-kpi-val text-green">' + formatRp(sumMasuk) + "</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Total Pengeluaran</div><div class="print-kpi-val text-red">' + formatRp(sumKeluar) + "</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Saldo Akhir</div><div class="print-kpi-val">' + formatRp(saldoAkhir) + "</div></div>" +
+    "</div>" +
+    "<table>" +
+      "<thead><tr>" +
+        "<th>Tanggal</th><th>Keterangan</th><th class=\"num-col\">Pemasukan</th><th class=\"num-col\">Pengeluaran</th><th class=\"num-col\">Saldo</th>" +
+      "</tr></thead>" +
+      "<tbody>" + (tbodyHtml || '<tr><td colspan="5" style="text-align:center;">Tidak ada transaksi.</td></tr>') + "</tbody>" +
+      '<tfoot><tr style="font-weight:700; background:#f8fafc;">' +
+        '<td>TOTAL</td><td>Mutasi Periode (Selisih: ' + formatRp(sumMasuk - sumKeluar) + ")</td>" +
+        '<td class="num-col text-green">' + formatRp(sumMasuk) + "</td>" +
+        '<td class="num-col text-red">' + formatRp(sumKeluar) + "</td>" +
+        '<td class="num-col">' + formatRp(saldoAkhir) + "</td>" +
+      "</tr></tfoot>" +
+    "</table>" +
+    (pendingCount ? '<div style="margin-top:8px; font-size:11px; color:#92400e;">Catatan: Mencakup ' + pendingCount + " transaksi berstatus Pending (menunggu verifikasi Bendahara Umum).</div>" : "") +
+    '<div class="print-sign-grid">' +
+      '<div class="print-sign-box">Mengetahui / Diperiksa,<br><strong>Bendahara Umum</strong><div class="print-sign-space"></div>( ________________________ )</div>' +
+      '<div class="print-sign-box">Dibuat oleh,<br><strong>Penanggung Jawab ' + escapeHtml(targetUnit === "Semua Unit" ? "Yayasan" : targetUnit) + '</strong><div class="print-sign-space"></div>( ' + escapeHtml(state.user.nama) + " )</div>" +
+    "</div>";
+
+  if (includeNotas) {
+    html += '<div class="print-page-break"></div>' +
+      '<div class="print-header"><h2 style="font-size:15px;">LAMPIRAN BUKTI TRANSAKSI / NOTA</h2>' +
+      '<div style="font-size:12px; color:#475569;">Unit: ' + escapeHtml(targetUnit) + " &bull; Periode: " + escapeHtml(labelPeriode) + " (" + notaItems.length + " nota)</div></div>";
+
+    if (!notaItems.length) {
+      html += '<p style="color:#64748b;">Tidak ada transaksi dengan foto nota pada periode/filter ini.</p>';
+    } else {
+      html += '<div class="print-nota-grid">';
+      notaItems.forEach(function(n, idx) {
+        html +=
+          '<div class="print-nota-card">' +
+            '<div style="font-size:11px; font-weight:700;">#' + (idx + 1) + " &bull; " + escapeHtml(n.tanggal) + " &bull; " + formatRp(n.nominal) + "</div>" +
+            '<div style="font-size:11px; color:#475569;">' + escapeHtml(n.ket) + "</div>" +
+            '<img src="' + escapeHtml(n.url) + '" alt="Nota #' + (idx + 1) + '">' +
+          "</div>";
+      });
+      html += "</div>";
+    }
+  }
+
+  var docEl = document.getElementById("printOnlyDoc");
+  docEl.innerHTML = html;
+  waitImagesAndPrint(docEl);
+}
+
+function printSingleReceipt(trxId) {
+  var t = state.transaksi.find(function(x) { return x.id === trxId; });
+  if (!t) {
+    showToast("Transaksi tidak ditemukan.");
+    return;
+  }
+
+  var namaYayasan = (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN) || "Sistem Keuangan Yayasan";
+  var nom = Number(t.nominal || 0);
+  var jenisJudul = t.jenis === "Pemasukan"
+    ? "BUKTI PENERIMAAN KAS (KUITANSI)"
+    : (t.jenis === "Pengeluaran" ? "BUKTI PENGELUARAN KAS" : "BUKTI MUTASI / SETORAN KAS");
+  var pihakLabel = t.jenis === "Pemasukan" ? "Diterima Dari" : (t.jenis === "Pengeluaran" ? "Dibayarkan Kepada" : "Disetor Ke");
+  var pihakVal = t.penerima || (t.jenis === "Mutasi" ? t.dompet_tujuan : "-");
+  var kasInfo = t.jenis === "Pemasukan"
+    ? t.dompet_tujuan
+    : (t.jenis === "Pengeluaran" ? t.dompet_sumber : t.dompet_sumber + " -> " + t.dompet_tujuan);
+
+  var notaHtml = "";
+  if (t.bukti_url) {
+    notaHtml =
+      '<div style="margin-top:16px; border-top:1px solid #e2e8f0; padding-top:10px;">' +
+        '<div style="font-size:11px; font-weight:700; margin-bottom:6px;">LAMPIRAN FOTO NOTA / BUKTI:</div>' +
+        '<img src="' + escapeHtml(getDriveImageUrl(t.bukti_url)) + '" alt="Bukti Nota" style="max-width:100%; max-height:320px; object-fit:contain; border:1px solid #cbd5e1; border-radius:6px;">' +
+      "</div>";
+  }
+
+  var html =
+    '<div class="receipt-box">' +
+      '<div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:12px;">' +
+        '<div><h2 style="font-size:16px; margin-bottom:2px;">' + escapeHtml(namaYayasan.toUpperCase()) + '</h2><div style="font-size:12px; font-weight:700;">' + jenisJudul + "</div></div>" +
+        '<div style="text-align:right; font-size:11px;"><div>No: <strong>' + escapeHtml(t.id) + "</strong></div><div>Tanggal: <strong>" + escapeHtml(formatTanggalIndo(t.tanggal)) + "</strong></div><div>Status: <strong>" + escapeHtml(t.status) + "</strong></div></div>" +
+      "</div>" +
+      '<table class="receipt-table" style="width:100%; border-collapse:collapse; font-size:12px;">' +
+        '<tr><td style="width:160px; font-weight:600;">Unit / Program</td><td>' + escapeHtml(t.unit) + " (" + escapeHtml(t.kategori) + ")</td></tr>" +
+        '<tr><td style="font-weight:600;">' + pihakLabel + "</td><td>" + escapeHtml(pihakVal) + "</td></tr>" +
+        '<tr><td style="font-weight:600;">Dompet / Kas</td><td>' + escapeHtml(kasInfo) + "</td></tr>" +
+        '<tr><td style="font-weight:600;">Keterangan</td><td>' + escapeHtml(t.keterangan || "-") + "</td></tr>" +
+        '<tr><td style="font-weight:600;">Nominal</td><td style="font-size:15px; font-weight:700;">' + formatRp(nom) + "</td></tr>" +
+        '<tr><td style="font-weight:600;">Terbilang</td><td><em>' + escapeHtml(terbilang(nom)) + " Rupiah</em></td></tr>" +
+      "</table>" +
+      '<div class="print-sign-grid" style="margin-top:24px;">' +
+        '<div class="print-sign-box">Yang Menyerahkan / Mencatat,<div class="print-sign-space"></div>( ' + escapeHtml(t.diinput_oleh || state.user.nama) + " )</div>" +
+        '<div class="print-sign-box">Penerima / Bendahara Umum,<div class="print-sign-space"></div>( ' + escapeHtml(t.diverifikasi_oleh || (t.penerima ? t.penerima : "________________________")) + " )</div>" +
+      "</div>" +
+      notaHtml +
+    "</div>";
+
+  var docEl = document.getElementById("printOnlyDoc");
+  docEl.innerHTML = html;
+  waitImagesAndPrint(docEl);
 }

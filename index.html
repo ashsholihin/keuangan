@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202c">
+  <link rel="stylesheet" href="style.css?v=20261202d">
 </head>
 <body>
 
@@ -475,8 +475,11 @@
         <div class="card">
           <div class="card-header no-print">
             <h2 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Daftar Transaksi</h2>
-            <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-dark btn-sm" onclick="window.print()">
+            <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; cursor:pointer; margin-right:4px;">
+                <input type="checkbox" id="chkPrintNotas" style="width:auto; min-height:auto;"> Sertakan Nota
+              </label>
+              <button class="btn btn-dark btn-sm" onclick="printLaporanFormal()">
                 <i class="fa-solid fa-print"></i> Cetak Laporan
               </button>
               <button class="btn btn-outline btn-sm" onclick="exportCSV()">
@@ -655,9 +658,10 @@
     </main>
   </div>
 
+  <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261202c"></script>
-  <script src="app.js?v=20261202c"></script>
+  <script src="config.js?v=20261202d"></script>
+  <script src="app.js?v=20261202d"></script>
 </body>
 </html>
