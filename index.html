@@ -77,26 +77,26 @@
       <!-- NAVIGASI TAB -->
       <div class="nav-tabs">
         <button class="tab-btn depot-only hidden" data-tab="tabKasirDepot" onclick="switchTab('tabKasirDepot', this)">
-          <i class="fa-solid fa-cash-register"></i> Kasir Depot
+          <i class="fa-solid fa-cash-register"></i> Kasir
         </button>
         <button class="tab-btn active" data-tab="tabRingkasan" onclick="switchTab('tabRingkasan', this)">
-          <i class="fa-solid fa-chart-pie"></i> Ringkasan & Saldo
+          <i class="fa-solid fa-chart-pie"></i> Ringkasan
         </button>
         <button class="tab-btn" data-tab="tabInput" onclick="switchTab('tabInput', this)">
-          <i class="fa-solid fa-plus-circle"></i> Catat Transaksi
+          <i class="fa-solid fa-plus-circle"></i> Catat
         </button>
         <button class="tab-btn" data-tab="tabImportWa" onclick="switchTab('tabImportWa', this)">
-          <i class="fa-brands fa-whatsapp"></i> Import Chat WA
+          <i class="fa-brands fa-whatsapp"></i> Import WA
         </button>
         <button class="tab-btn" data-tab="tabRiwayat" onclick="switchTab('tabRiwayat', this)">
-          <i class="fa-solid fa-list-check"></i> Riwayat & Verifikasi
+          <i class="fa-solid fa-file-invoice"></i> Laporan
           <span id="pendingCountBadge" class="badge badge-pending hidden">0</span>
         </button>
         <button class="tab-btn bendahara-only hidden" data-tab="tabPenerima" onclick="switchTab('tabPenerima', this)">
-          <i class="fa-solid fa-hand-holding-heart"></i> Beasiswa & Fakir Miskin
+          <i class="fa-solid fa-hand-holding-heart"></i> Bantuan
         </button>
         <button class="tab-btn bendahara-only hidden" data-tab="tabPengaturan" onclick="switchTab('tabPengaturan', this)">
-          <i class="fa-solid fa-sliders"></i> Kelola PJ & Dompet
+          <i class="fa-solid fa-sliders"></i> Pengaturan
         </button>
       </div>
 
@@ -265,18 +265,15 @@
 
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title"><i class="fa-solid fa-piggy-bank"></i> Saldo per Dompet / Kas (Transaksi Disetujui)</h2>
+            <h2 class="card-title">Saldo Kas</h2>
           </div>
           <div class="table-wrap">
             <table class="mobile-cards">
               <thead>
                 <tr>
-                  <th>Nama Dompet</th>
+                  <th>Dompet</th>
                   <th>Unit</th>
-                  <th>Saldo Awal</th>
-                  <th>Masuk</th>
-                  <th>Keluar</th>
-                  <th>Saldo Akhir</th>
+                  <th class="num-col">Saldo</th>
                 </tr>
               </thead>
               <tbody id="walletTableBody"></tbody>
@@ -286,16 +283,16 @@
 
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title"><i class="fa-solid fa-layer-group"></i> Rekap Arus Kas per Unit / Program (Non-Mutasi)</h2>
+            <h2 class="card-title">Rekap per Unit</h2>
           </div>
           <div class="table-wrap">
             <table class="mobile-cards">
               <thead>
                 <tr>
-                  <th>Unit / Program</th>
-                  <th>Pemasukan</th>
-                  <th>Pengeluaran</th>
-                  <th>Selisih (Netto)</th>
+                  <th>Unit</th>
+                  <th class="num-col">Pemasukan</th>
+                  <th class="num-col">Pengeluaran</th>
+                  <th class="num-col">Selisih</th>
                 </tr>
               </thead>
               <tbody id="unitTableBody"></tbody>
@@ -516,11 +513,9 @@
               <thead>
                 <tr>
                   <th>Tanggal</th>
-                  <th>Unit & Kategori</th>
-                  <th class="no-print">Alur Kas</th>
-                  <th>Pemasukan</th>
-                  <th>Pengeluaran</th>
-                  <th>Keterangan / Bukti</th>
+                  <th>Uraian</th>
+                  <th class="num-col">Pemasukan</th>
+                  <th class="num-col">Pengeluaran</th>
                   <th class="no-print">Status</th>
                   <th class="no-print">Aksi</th>
                 </tr>

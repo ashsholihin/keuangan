@@ -489,15 +489,12 @@ function renderRingkasan() {
 
     walletRowsHtml +=
       "<tr>" +
-        '<td data-label="Nama Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
+        '<td data-label="Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
         '<td data-label="Unit">' + escapeHtml(d.unit_terkait) + "</td>" +
-        '<td data-label="Saldo Awal">' + formatRp(awal) + "</td>" +
-        '<td data-label="Masuk" class="text-green">' + formatRp(masuk) + "</td>" +
-        '<td data-label="Keluar" class="text-red">' + formatRp(keluar) + "</td>" +
-        '<td data-label="Saldo Akhir"><strong>' + formatRp(akhir) + "</strong></td>" +
+        '<td data-label="Saldo" class="num-col"><strong>' + formatRp(akhir) + "</strong></td>" +
       "</tr>";
   });
-  document.getElementById("walletTableBody").innerHTML = walletRowsHtml || '<tr><td colspan="6">Belum ada data dompet.</td></tr>';
+  document.getElementById("walletTableBody").innerHTML = walletRowsHtml || '<tr><td colspan="3">Belum ada data dompet.</td></tr>';
 
   // Hitung Pemasukan & Pengeluaran periode terpilih (non-mutasi)
   var totalMasukPeriod = 0;
@@ -520,28 +517,25 @@ function renderRingkasan() {
 
   var surplus = totalMasukPeriod - totalKeluarPeriod;
   var pendingCount = state.transaksi.filter(function(t) { return t.status === "Pending"; }).length;
-  var labelPeriode = month ? "Bulan " + month : "Semua Waktu";
+  var labelPeriode = month || "Semua";
 
   document.getElementById("summaryCards").innerHTML =
     '<div class="stat-card">' +
-      '<div class="stat-label">Total Saldo Saat Ini</div>' +
+      '<div class="stat-label">Total Saldo</div>' +
       '<div class="stat-value text-blue">' + formatRp(totalSaldoSemua) + "</div>" +
-      '<div class="stat-sub">Gabungan dompet yang tampil</div>' +
     "</div>" +
     '<div class="stat-card">' +
       '<div class="stat-label">Pemasukan (' + labelPeriode + ")</div>" +
       '<div class="stat-value text-green">' + formatRp(totalMasukPeriod) + "</div>" +
-      '<div class="stat-sub">Tidak termasuk mutasi internal</div>' +
     "</div>" +
     '<div class="stat-card">' +
       '<div class="stat-label">Pengeluaran (' + labelPeriode + ")</div>" +
       '<div class="stat-value text-red">' + formatRp(totalKeluarPeriod) + "</div>" +
-      '<div class="stat-sub">Tidak termasuk mutasi internal</div>' +
     "</div>" +
     '<div class="stat-card">' +
-      '<div class="stat-label">Surplus / Menunggu Verifikasi</div>' +
+      '<div class="stat-label">Selisih</div>' +
       '<div class="stat-value ' + (surplus >= 0 ? "text-green" : "text-red") + '">' + formatRp(surplus) + "</div>" +
-      '<div class="stat-sub">Pending verifikasi: <strong>' + pendingCount + " transaksi</strong></div>" +
+      (pendingCount ? '<div class="stat-sub">' + pendingCount + " pending</div>" : "") +
     "</div>";
 
   var unitRowsHtml = "";
@@ -551,10 +545,10 @@ function renderRingkasan() {
     var net = m - k;
     unitRowsHtml +=
       "<tr>" +
-        '<td data-label="Unit / Program"><strong>' + escapeHtml(u) + "</strong></td>" +
-        '<td data-label="Pemasukan" class="text-green">' + formatRp(m) + "</td>" +
-        '<td data-label="Pengeluaran" class="text-red">' + formatRp(k) + "</td>" +
-        '<td data-label="Selisih (Netto)" class="' + (net >= 0 ? "text-green" : "text-red") + '"><strong>' + formatRp(net) + "</strong></td>" +
+        '<td data-label="Unit"><strong>' + escapeHtml(u) + "</strong></td>" +
+        '<td data-label="Pemasukan" class="text-green num-col">' + formatRp(m) + "</td>" +
+        '<td data-label="Pengeluaran" class="text-red num-col">' + formatRp(k) + "</td>" +
+        '<td data-label="Selisih" class="num-col ' + (net >= 0 ? "text-green" : "text-red") + '"><strong>' + formatRp(net) + "</strong></td>" +
       "</tr>";
   });
   document.getElementById("unitTableBody").innerHTML = unitRowsHtml;
@@ -595,7 +589,6 @@ function renderRiwayat() {
   }
 
   rows.forEach(function(t) {
-    var jenisClass = t.jenis === "Pemasukan" ? "badge-masuk" : (t.jenis === "Pengeluaran" ? "badge-keluar" : "badge-mutasi");
     var statusClass = t.status === "Disetujui" ? "badge-ok" : (t.status === "Pending" ? "badge-pending" : "badge-tolak");
 
     var nom = Number(t.nominal || 0);
@@ -610,9 +603,9 @@ function renderRiwayat() {
     }
 
     var alur = "";
-    if (t.jenis === "Pemasukan") alur = "Ke: <strong>" + escapeHtml(t.dompet_tujuan) + "</strong>";
-    else if (t.jenis === "Pengeluaran") alur = "Dari: <strong>" + escapeHtml(t.dompet_sumber) + "</strong>";
-    else alur = "<strong>" + formatRp(nom) + "</strong><br>" + escapeHtml(t.dompet_sumber) + " &rarr; " + escapeHtml(t.dompet_tujuan);
+    if (t.jenis === "Pemasukan") alur = escapeHtml(t.dompet_tujuan);
+    else if (t.jenis === "Pengeluaran") alur = escapeHtml(t.dompet_sumber);
+    else alur = "Mutasi " + formatRp(nom) + ": " + escapeHtml(t.dompet_sumber) + " &rarr; " + escapeHtml(t.dompet_tujuan);
 
     var aksiHtml = "";
     if (isBendahara && t.status === "Pending") {
@@ -624,24 +617,27 @@ function renderRiwayat() {
     }
 
     var buktiLink = t.bukti_url
-      ? '<div class="no-print" style="margin-top:4px;"><a href="' + escapeHtml(t.bukti_url) + '" target="_blank" rel="noopener">Lihat Nota</a></div>'
+      ? ' &middot; <a href="' + escapeHtml(t.bukti_url) + '" target="_blank" rel="noopener">Nota</a>'
       : "";
+
+    var detailLine = (t.penerima ? escapeHtml(t.penerima) + " — " : "") + escapeHtml(t.keterangan);
 
     html +=
       "<tr>" +
-        '<td data-label="Tanggal"><div>' + escapeHtml(t.tanggal) + '<div class="no-print" style="font-size:11px; color:var(--muted);">Oleh: ' + escapeHtml(t.diinput_oleh) + "</div></div></td>" +
-        '<td data-label="Unit & Kategori"><div><strong>' + escapeHtml(t.unit) + "</strong><div>" + escapeHtml(t.kategori) + "</div></div></td>" +
-        '<td data-label="Alur Kas" class="no-print"><div><span class="badge ' + jenisClass + '">' + escapeHtml(t.jenis) + '</span><div style="margin-top:4px;">' + alur + "</div></div></td>" +
-        '<td data-label="Pemasukan">' + masukHtml + "</td>" +
-        '<td data-label="Pengeluaran">' + keluarHtml + "</td>" +
-        '<td data-label="Keterangan / Bukti"><div>' + (t.penerima ? "<div><em>" + escapeHtml(t.penerima) + "</em></div>" : "") + escapeHtml(t.keterangan) + buktiLink + "</div></td>" +
+        '<td data-label="Tanggal" style="white-space:nowrap;">' + escapeHtml(t.tanggal) + "</td>" +
+        '<td data-label="Uraian"><div><strong>' + escapeHtml(t.unit) + "</strong> &middot; " + escapeHtml(t.kategori) +
+          (detailLine ? '<div style="font-size:12.5px; color:#475569;">' + detailLine + "</div>" : "") +
+          '<div class="no-print" style="font-size:11.5px; color:var(--muted);">' + alur + buktiLink + "</div>" +
+        "</div></td>" +
+        '<td data-label="Pemasukan" class="num-col">' + masukHtml + "</td>" +
+        '<td data-label="Pengeluaran" class="num-col">' + keluarHtml + "</td>" +
         '<td data-label="Status" class="no-print"><span class="badge ' + statusClass + '">' + escapeHtml(t.status) + "</span></td>" +
         '<td data-label="Aksi" class="no-print" style="white-space:nowrap;"><div>' + (aksiHtml || "-") + "</div></td>" +
       "</tr>";
   });
 
   document.getElementById("trxTableBody").innerHTML =
-    html || '<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:24px;">Tidak ada transaksi pada filter ini.</td></tr>';
+    html || '<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Tidak ada transaksi pada filter ini.</td></tr>';
 
   var footEl = document.getElementById("trxTableFoot");
   if (footEl) {
@@ -652,11 +648,9 @@ function renderRiwayat() {
       footEl.innerHTML =
         '<tr style="background:#f8fafc; font-weight:700;">' +
           '<td data-label="Ringkasan">TOTAL</td>' +
-          '<td data-label="Catatan">Non-Ditolak</td>' +
-          '<td class="no-print"></td>' +
-          '<td data-label="Total Pemasukan" class="text-green">' + formatRp(sumMasuk) + "</td>" +
-          '<td data-label="Total Pengeluaran" class="text-red">' + formatRp(sumKeluar) + "</td>" +
-          '<td data-label="Selisih (Netto)" class="' + (selisih >= 0 ? "text-green" : "text-red") + '">Selisih: ' + formatRp(selisih) + "</td>" +
+          '<td data-label="Selisih" class="' + (selisih >= 0 ? "text-green" : "text-red") + '">Selisih: ' + formatRp(selisih) + "</td>" +
+          '<td data-label="Total Pemasukan" class="text-green num-col">' + formatRp(sumMasuk) + "</td>" +
+          '<td data-label="Total Pengeluaran" class="text-red num-col">' + formatRp(sumKeluar) + "</td>" +
           '<td class="no-print"></td>' +
           '<td class="no-print"></td>' +
         "</tr>";
