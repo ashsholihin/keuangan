@@ -219,6 +219,9 @@ async function loadDashboard() {
     document.querySelectorAll(".depot-only").forEach(function(el) {
       el.classList.toggle("hidden", !isDepot);
     });
+    document.querySelectorAll(".non-depot-only").forEach(function(el) {
+      el.classList.toggle("hidden", isDepot);
+    });
     document.getElementById("pjPendingHint").classList.toggle("hidden", isBendahara);
 
     populateSelects();
