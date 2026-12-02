@@ -488,24 +488,18 @@
           <div class="filter-bar no-print" style="margin-bottom:14px;">
             <input type="month" id="filterTrxMonth" onchange="renderRiwayat()">
             <select id="filterTrxUnit" onchange="renderRiwayat()"></select>
-            <select id="filterTrxJenis" onchange="renderRiwayat()">
-              <option value="">Semua Jenis</option>
-              <option value="Pemasukan">Pemasukan</option>
-              <option value="Pengeluaran">Pengeluaran</option>
-              <option value="Mutasi">Mutasi / Setoran</option>
-            </select>
             <select id="filterTrxStatus" onchange="renderRiwayat()">
               <option value="">Semua Status</option>
               <option value="Pending">Pending</option>
               <option value="Disetujui">Disetujui</option>
               <option value="Ditolak">Ditolak</option>
             </select>
-            <input type="text" id="filterTrxSearch" placeholder="Cari keterangan/penerima..." oninput="renderRiwayat()">
+            <input type="text" id="filterTrxSearch" placeholder="Cari keterangan..." oninput="renderRiwayat()">
           </div>
 
           <div class="print-only" style="margin-bottom:14px;">
-            <h2 style="font-size:18px; margin-bottom:2px;">LAPORAN KEUANGAN YAYASAN</h2>
-            <div id="printReportMeta" style="font-size:13px; color:#475569;"></div>
+            <h2 style="font-size:16px; margin-bottom:2px;">LAPORAN KEUANGAN YAYASAN</h2>
+            <div id="printReportMeta" style="font-size:12px; color:#475569;"></div>
           </div>
 
           <div class="table-wrap">
@@ -513,7 +507,7 @@
               <thead>
                 <tr>
                   <th>Tanggal</th>
-                  <th>Uraian</th>
+                  <th>Keterangan</th>
                   <th class="num-col">Pemasukan</th>
                   <th class="num-col">Pengeluaran</th>
                   <th class="no-print">Status</th>

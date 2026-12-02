@@ -182,20 +182,18 @@ function ensureUnitSheet(ss, unitName, refreshLayout) {
   sUnit.getRange("D2").setNumberFormat("#,##0");
   sUnit.getRange("F2").setNumberFormat("#,##0");
 
-  sUnit.getRange("A4:G4").setValues([[
+  sUnit.getRange("A4:E4").setValues([[
     "Tanggal",
     "Kategori",
     "Keterangan",
     "Pemasukan",
-    "Pengeluaran",
-    "Bukti Nota",
-    "Status"
+    "Pengeluaran"
   ]]);
-  formatHeaderRow(sUnit, 4, 7);
+  formatHeaderRow(sUnit, 4, 5);
   sUnit.setFrozenRows(4);
 
   sUnit.getRange("A5").setFormula(
-    '=IFERROR(FILTER({Transaksi!C2:C, Transaksi!F2:F, Transaksi!J2:J, ARRAYFORMULA(IF(Transaksi!D2:D="Pemasukan", Transaksi!I2:I, 0)), ARRAYFORMULA(IF(Transaksi!D2:D="Pengeluaran", Transaksi!I2:I, 0)), Transaksi!L2:L, Transaksi!M2:M}, Transaksi!E2:E="' + unitName + '", Transaksi!D2:D<>"Mutasi"), "Belum ada transaksi")'
+    '=IFERROR(FILTER({Transaksi!C2:C, Transaksi!F2:F, Transaksi!J2:J, ARRAYFORMULA(IF(Transaksi!D2:D="Pemasukan", Transaksi!I2:I, 0)), ARRAYFORMULA(IF(Transaksi!D2:D="Pengeluaran", Transaksi!I2:I, 0))}, Transaksi!E2:E="' + unitName + '", Transaksi!D2:D<>"Mutasi"), "Belum ada transaksi")'
   );
   sUnit.getRange("D5:E").setNumberFormat("#,##0");
 }

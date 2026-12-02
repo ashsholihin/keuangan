@@ -554,10 +554,17 @@ function renderRingkasan() {
   document.getElementById("unitTableBody").innerHTML = unitRowsHtml;
 }
 
+function formatTanggalIndo(iso) {
+  var s = normalizeDateISO(iso);
+  var p = s.split("-");
+  return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : s;
+}
+
 function getFilteredTransaksi() {
   var month = document.getElementById("filterTrxMonth").value;
   var unit = document.getElementById("filterTrxUnit").value;
-  var jenis = document.getElementById("filterTrxJenis").value;
+  var jenisEl = document.getElementById("filterTrxJenis");
+  var jenis = jenisEl ? jenisEl.value : "";
   var status = document.getElementById("filterTrxStatus").value;
   var q = document.getElementById("filterTrxSearch").value.trim().toLowerCase();
 
@@ -567,7 +574,7 @@ function getFilteredTransaksi() {
     if (jenis && t.jenis !== jenis) return false;
     if (status && t.status !== status) return false;
     if (q) {
-      var hay = (t.kategori + " " + t.keterangan + " " + t.penerima + " " + t.diinput_oleh).toLowerCase();
+      var hay = (t.unit + " " + t.kategori + " " + t.keterangan + " " + t.penerima + " " + t.diinput_oleh).toLowerCase();
       if (hay.indexOf(q) === -1) return false;
     }
     return true;
@@ -577,16 +584,10 @@ function getFilteredTransaksi() {
 function renderRiwayat() {
   var rows = getFilteredTransaksi();
   var isBendahara = state.user.role === "bendahara";
+  var filterUnitVal = document.getElementById("filterTrxUnit").value;
   var html = "";
   var sumMasuk = 0;
   var sumKeluar = 0;
-
-  var printMeta = document.getElementById("printReportMeta");
-  if (printMeta) {
-    var mVal = document.getElementById("filterTrxMonth").value || "Semua Bulan";
-    var uVal = document.getElementById("filterTrxUnit").value || (isBendahara ? "Semua Unit" : state.user.unit);
-    printMeta.textContent = "Unit: " + uVal + " | Periode: " + mVal;
-  }
 
   rows.forEach(function(t) {
     var statusClass = t.status === "Disetujui" ? "badge-ok" : (t.status === "Pending" ? "badge-pending" : "badge-tolak");
@@ -620,14 +621,15 @@ function renderRiwayat() {
       ? ' &middot; <a href="' + escapeHtml(t.bukti_url) + '" target="_blank" rel="noopener">Nota</a>'
       : "";
 
-    var detailLine = (t.penerima ? escapeHtml(t.penerima) + " — " : "") + escapeHtml(t.keterangan);
+    var unitPrefix = (isBendahara && !filterUnitVal) ? "[" + escapeHtml(t.unit) + "] " : "";
+    var mainText = (t.penerima ? escapeHtml(t.penerima) + " — " : "") + escapeHtml(t.keterangan || t.kategori);
+    var subText = (t.kategori && t.keterangan && t.kategori !== t.keterangan ? escapeHtml(t.kategori) + " &middot; " : "") + alur + buktiLink;
 
     html +=
       "<tr>" +
-        '<td data-label="Tanggal" style="white-space:nowrap;">' + escapeHtml(t.tanggal) + "</td>" +
-        '<td data-label="Uraian"><div><strong>' + escapeHtml(t.unit) + "</strong> &middot; " + escapeHtml(t.kategori) +
-          (detailLine ? '<div style="font-size:12.5px; color:#475569;">' + detailLine + "</div>" : "") +
-          '<div class="no-print" style="font-size:11.5px; color:var(--muted);">' + alur + buktiLink + "</div>" +
+        '<td data-label="Tanggal" style="white-space:nowrap;">' + escapeHtml(formatTanggalIndo(t.tanggal)) + "</td>" +
+        '<td data-label="Keterangan"><div>' + unitPrefix + mainText +
+          '<div class="no-print" style="font-size:11.5px; color:var(--muted);">' + subText + "</div>" +
         "</div></td>" +
         '<td data-label="Pemasukan" class="num-col">' + masukHtml + "</td>" +
         '<td data-label="Pengeluaran" class="num-col">' + keluarHtml + "</td>" +
@@ -635,6 +637,13 @@ function renderRiwayat() {
         '<td data-label="Aksi" class="no-print" style="white-space:nowrap;"><div>' + (aksiHtml || "-") + "</div></td>" +
       "</tr>";
   });
+
+  var printMeta = document.getElementById("printReportMeta");
+  if (printMeta) {
+    var mVal = document.getElementById("filterTrxMonth").value || "Semua Bulan";
+    var uVal = filterUnitVal || (isBendahara ? "Semua Unit" : state.user.unit);
+    printMeta.textContent = "Unit: " + uVal + " | Periode: " + mVal + " | Pemasukan: " + formatRp(sumMasuk) + " | Pengeluaran: " + formatRp(sumKeluar) + " | Selisih: " + formatRp(sumMasuk - sumKeluar);
+  }
 
   document.getElementById("trxTableBody").innerHTML =
     html || '<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Tidak ada transaksi pada filter ini.</td></tr>';
@@ -801,7 +810,7 @@ function renderSettings() {
 
 function exportCSV() {
   var rows = getFilteredTransaksi();
-  var header = ["Tanggal", "Unit", "Kategori", "Keterangan", "Pemasukan", "Pengeluaran", "Status"];
+  var header = ["Tanggal", "Unit", "Keterangan", "Pemasukan", "Pengeluaran"];
   var lines = [header.join(",")];
   var totIn = 0, totOut = 0;
 
@@ -815,16 +824,16 @@ function exportCSV() {
       totOut += pKeluar;
     }
 
-    var ketFull = (t.penerima ? t.penerima + " - " : "") + (t.keterangan || "");
+    var ketFull = (t.penerima ? t.penerima + " - " : "") + (t.keterangan || t.kategori || "");
     var vals = [
-      t.tanggal, t.unit, t.kategori, ketFull, pMasuk, pKeluar, t.status
+      formatTanggalIndo(t.tanggal), t.unit, ketFull, pMasuk, pKeluar
     ].map(function(v) {
       return '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"';
     });
     lines.push(vals.join(","));
   });
 
-  lines.push(['""', '""', '"TOTAL"', '"Selisih: ' + (totIn - totOut) + '"', totIn, totOut, '""'].join(","));
+  lines.push(['""', '"TOTAL"', '"Selisih: ' + (totIn - totOut) + '"', totIn, totOut].join(","));
 
   var blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   var a = document.createElement("a");
