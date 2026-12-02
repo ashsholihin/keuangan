@@ -4,5 +4,5 @@
  */
 window.YAYASAN_CONFIG = {
   NAMA_YAYASAN: "Sistem Keuangan Yayasan",
-  GAS_URL: "PASTE_WEB_APP_URL_APPS_SCRIPT_DISINI"
+  GAS_URL: "https://script.google.com/macros/s/AKfycbwOZ-YxiAu-cnU0QfJ5I4cGdBH4T92a_BDJ3JEyPVWjkqeFJiuFEWiCMgEdgTZ8A-o2/exec"
 };
