@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202n">
+  <link rel="stylesheet" href="style.css?v=20261202o">
 </head>
 <body>
 
@@ -84,8 +84,17 @@
     <main class="container">
       <!-- NAVIGASI TAB -->
       <div class="nav-tabs">
-        <button class="tab-btn depot-only hidden" data-tab="tabKasirDepot" onclick="switchTab('tabKasirDepot', this)">
-          <i class="fa-solid fa-cash-register"></i> Kasir
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotJual" onclick="switchTab('tabDepotJual', this)">
+          <i class="fa-solid fa-cash-register"></i> Jualan
+        </button>
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotKeluar" onclick="switchTab('tabDepotKeluar', this)">
+          <i class="fa-solid fa-receipt"></i> Keluar
+        </button>
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotSetor" onclick="switchTab('tabDepotSetor', this)">
+          <i class="fa-solid fa-building-columns"></i> Setor
+        </button>
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotWa" onclick="switchTab('tabDepotWa', this)">
+          <i class="fa-brands fa-whatsapp"></i> WA
         </button>
         <button class="tab-btn active" data-tab="tabRingkasan" onclick="switchTab('tabRingkasan', this)">
           <i class="fa-solid fa-chart-pie"></i> Ringkasan
@@ -108,178 +117,172 @@
         </button>
       </div>
 
-      <!-- TAB 0: KASIR DEPOT AIR (ASH SHALIHIN WATER) -->
-      <section id="tabKasirDepot" class="tab-panel hidden">
-        <div class="depot-mini-stats" id="depotSummaryCards"></div>
+      <div class="depot-mini-stats hidden" id="depotSummaryCards"></div>
 
+      <!-- TAB DEPOT 1: JUALAN (KASIR) -->
+      <section id="tabDepotJual" class="tab-panel hidden">
         <div class="card" style="padding:12px;">
-          <div class="pos-mode-switch">
-            <button type="button" class="pos-mode-btn active" id="posModeJual" onclick="setDepotMode('jual')">
-              <i class="fa-solid fa-droplet"></i> Jualan
-            </button>
-            <button type="button" class="pos-mode-btn" id="posModeKeluar" onclick="setDepotMode('keluar')">
-              <i class="fa-solid fa-receipt"></i> Keluar
-            </button>
-            <button type="button" class="pos-mode-btn" id="posModeSetor" onclick="setDepotMode('setor')">
-              <i class="fa-solid fa-share-from-square"></i> Setor &amp; WA
-            </button>
-          </div>
+          <div class="pos-grid" id="depotProductGrid"></div>
 
-          <!-- MODE JUALAN KASIR -->
-          <div id="depotPaneJual">
-            <div class="pos-grid" id="depotProductGrid"></div>
-
-            <div class="pos-cart">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
-                <strong style="font-size:13px;"><i class="fa-solid fa-basket-shopping"></i> Keranjang</strong>
-                <div style="display:flex; gap:6px;">
-                  <button type="button" class="btn btn-outline btn-sm" onclick="toggleDepotExtra()">+ Tip / Transfer</button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="clearDepotCart()">Reset</button>
-                </div>
-              </div>
-              <div id="depotCartList" style="font-size:13px; color:var(--muted);">
-                Ketuk produk air di atas untuk mencatat.
-              </div>
-
-              <div id="depotExtraWrap" class="hidden" style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border);">
-                <div class="form-grid" style="gap:8px;">
-                  <div class="form-group" style="margin-bottom:0;">
-                    <label for="depotTip">Tip / Uang Lebih (Rp)</label>
-                    <input type="number" id="depotTip" inputmode="numeric" min="0" value="0" oninput="renderDepotCart()">
-                  </div>
-                  <div class="form-group" style="margin-bottom:0;">
-                    <label for="depotPayMethod">Masuk ke</label>
-                    <select id="depotPayMethod">
-                      <option value="Kas Tunai Depot">Tunai (Kas Depot)</option>
-                      <option value="Rekening Yayasan">Transfer (Rekening)</option>
-                    </select>
-                  </div>
-                  <div class="form-group" style="margin-bottom:0;">
-                    <label for="depotBuyer">Nama Pembeli (Opsional)</label>
-                    <input type="text" id="depotBuyer" placeholder="misal: Agen Pak Budi">
-                  </div>
-                </div>
-              </div>
-
-              <div class="pos-checkout-bar">
-                <div>
-                  <div style="font-size:11px; color:var(--muted);">Total Bayar</div>
-                  <strong id="depotTotalText" class="text-green" style="font-size:18px;">Rp 0</strong>
-                </div>
-                <button type="button" class="btn btn-primary" id="btnDepotSaveSale" onclick="submitDepotSale()">
-                  <i class="fa-solid fa-check-circle"></i> Simpan
-                </button>
+          <div class="pos-cart">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+              <strong style="font-size:13px;"><i class="fa-solid fa-basket-shopping"></i> Keranjang</strong>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleDepotExtra()">+ Tip / Transfer</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearDepotCart()">Reset</button>
               </div>
             </div>
-          </div>
-
-          <!-- MODE PENGELUARAN CEPAT DEPOT -->
-          <div id="depotPaneKeluar" class="hidden">
-            <div class="pos-chip-row" id="depotExpenseChips" style="margin-bottom:10px;">
-              <button type="button" class="pos-chip active" onclick="pickDepotExpenseCat(this, 'BBM & Transport', 'Beli bensin pickup', false)">Bensin Pickup</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perawatan Kendaraan', 'Servis / ganti oli pickup', false)">Perawatan Mobil</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan & Bahan', 'Beli segel / tutup galon', false)">Segel &amp; Tutup</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Listrik', 'Beli token listrik', false)">Token Listrik</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Air / PDAM', 'Bayar Air PAM', false)">Air PAM</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan & Bahan', 'Uji lab air baku', false)">Uji Lab</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kajian & Dakwah', 'Kajian malem Senin', false)">Kajian</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kebersihan & Gedung', 'Beli perlengkapan kebersihan', false)">Kebersihan</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Konsumsi & Kegiatan', 'Konsumsi / snack operasional', false)">Konsumsi</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Lainnya', '', true)">Lainnya</button>
+            <div id="depotCartList" style="font-size:13px; color:var(--muted);">
+              Ketuk produk air di atas untuk mencatat.
             </div>
 
-            <form id="depotExpenseForm" onsubmit="submitDepotExpense(event)">
-              <div class="form-row-2">
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="depotExpTanggal">Tanggal</label>
-                  <input type="date" id="depotExpTanggal" required>
+            <div id="depotExtraWrap" class="hidden" style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border);">
+              <div class="form-grid" style="gap:8px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="depotTip">Tip / Uang Lebih (Rp)</label>
+                  <input type="number" id="depotTip" inputmode="numeric" min="0" value="0" oninput="renderDepotCart()">
                 </div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="depotExpSumber">Sumber Kas</label>
-                  <select id="depotExpSumber" onchange="checkDepotExpenseBalance()">
-                    <option value="Kas Tunai Depot">Kas Laci Depot</option>
-                    <option value="Rekening Yayasan">Transfer Rekening</option>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="depotPayMethod">Masuk ke</label>
+                  <select id="depotPayMethod">
+                    <option value="Kas Tunai Depot">Tunai (Kas Depot)</option>
+                    <option value="Rekening Yayasan">Transfer (Rekening)</option>
                   </select>
                 </div>
-              </div>
-
-              <input type="hidden" id="depotExpKategori" value="BBM & Transport">
-
-              <div class="form-group" style="margin-bottom:8px;">
-                <label for="depotExpNominal">Nominal (Rp)</label>
-                <input type="number" id="depotExpNominal" inputmode="numeric" min="1" required placeholder="contoh: 200000" oninput="checkDepotExpenseBalance()">
-                <div class="pos-amt-row">
-                  <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(25000)">25rb</button>
-                  <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(50000)">50rb</button>
-                  <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(100000)">100rb</button>
-                  <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(150000)">150rb</button>
-                  <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(200000)">200rb</button>
-                </div>
-                <div id="depotExpSaldoWarn" class="hidden" style="font-size:11.5px; color:var(--amber); margin-top:4px;"></div>
-              </div>
-
-              <div class="form-group" style="margin-bottom:8px;">
-                <label for="depotExpKet">Keterangan</label>
-                <input type="text" id="depotExpKet" value="Beli bensin pickup" required placeholder="Tulis rincian pengeluaran...">
-              </div>
-
-              <div class="form-group" style="margin-bottom:10px;">
-                <label for="depotExpBukti">Foto Nota (Opsional)</label>
-                <input type="file" id="depotExpBukti" accept="image/*" onchange="previewDepotBukti(this)">
-                <div id="depotExpPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
-                  <img id="depotExpPreviewImg" alt="Preview nota" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
-                  <button type="button" class="btn btn-outline btn-sm" onclick="clearDepotBukti()">Hapus Foto</button>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="depotBuyer">Nama Pembeli (Opsional)</label>
+                  <input type="text" id="depotBuyer" placeholder="misal: Agen Pak Budi">
                 </div>
               </div>
-
-              <button type="submit" class="btn btn-primary btn-block" id="btnDepotSaveExp">
-                <i class="fa-solid fa-save"></i> Simpan Pengeluaran
-              </button>
-            </form>
-          </div>
-
-          <!-- MODE SETOR & LAPORAN WA -->
-          <div id="depotPaneSetor" class="hidden">
-            <div class="card" style="background:#f8fafc; margin-bottom:14px;">
-              <h3 style="font-size:15px; margin-bottom:8px;"><i class="fa-solid fa-building-columns"></i> Setor Kas Tunai ke Rekening Yayasan</h3>
-              <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
-                Gunakan ini jika uang tunai di laci Depot disetorkan/ditransfer ke Bendahara Umum.
-              </p>
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="depotSetorNominal">Nominal Setor (Rp)</label>
-                  <input type="number" id="depotSetorNominal" inputmode="numeric" min="1">
-                </div>
-                <div class="form-group">
-                  <label for="depotSetorKet">Catatan Setoran</label>
-                  <input type="text" id="depotSetorKet" value="Setoran kas tunai Ash Shalihin Water ke Bendahara">
-                </div>
-              </div>
-              <button type="button" class="btn btn-dark btn-mobile-full" id="btnDepotSetor" onclick="submitDepotSetoran()">
-                <i class="fa-solid fa-paper-plane"></i> Catat Setoran ke Rekening Yayasan
-              </button>
             </div>
 
-            <div class="card" style="background:#f0fdf4; border-color:#bbf7d0; margin-bottom:0;">
-              <h3 style="font-size:15px; margin-bottom:8px;"><i class="fa-brands fa-whatsapp text-green"></i> Buat Laporan Format WhatsApp</h3>
-              <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">
-                Otomatis merangkum transaksi Depot menjadi format <em>Daily Report</em> atau <em>Monthly Report Ash Shalihin Water</em> untuk dikirim ke grup WA.
-              </p>
-              <div class="filter-bar" style="margin-bottom:10px;">
-                <input type="date" id="depotWaDate">
-                <button type="button" class="btn btn-primary" onclick="generateDepotDailyWaText()">
-                  <i class="fa-solid fa-calendar-day"></i> Salin Daily Report
-                </button>
+            <div class="pos-checkout-bar">
+              <div>
+                <div style="font-size:11px; color:var(--muted);">Total Bayar</div>
+                <strong id="depotTotalText" class="text-green" style="font-size:18px;">Rp 0</strong>
               </div>
-              <div class="filter-bar" style="margin-bottom:10px;">
-                <input type="month" id="depotWaMonth">
-                <button type="button" class="btn btn-dark" onclick="generateDepotWaText()">
-                  <i class="fa-solid fa-file-lines"></i> Salin Monthly Report
-                </button>
-              </div>
-              <textarea id="depotWaOutput" rows="10" class="hidden" readonly></textarea>
+              <button type="button" class="btn btn-primary" id="btnDepotSaveSale" onclick="submitDepotSale()">
+                <i class="fa-solid fa-check-circle"></i> Simpan
+              </button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB DEPOT 2: KELUAR -->
+      <section id="tabDepotKeluar" class="tab-panel hidden">
+        <div class="card" style="padding:12px;">
+          <div class="pos-chip-row" id="depotExpenseChips" style="margin-bottom:10px;">
+            <button type="button" class="pos-chip active" onclick="pickDepotExpenseCat(this, 'BBM & Transport', 'Beli bensin pickup', false)">Bensin Pickup</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perawatan Kendaraan', 'Servis / ganti oli pickup', false)">Perawatan Mobil</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan & Bahan', 'Beli segel / tutup galon', false)">Segel &amp; Tutup</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Listrik', 'Beli token listrik', false)">Token Listrik</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Air / PDAM', 'Bayar Air PAM', false)">Air PAM</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan & Bahan', 'Uji lab air baku', false)">Uji Lab</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kajian & Dakwah', 'Kajian malem Senin', false)">Kajian</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kebersihan & Gedung', 'Beli perlengkapan kebersihan', false)">Kebersihan</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Konsumsi & Kegiatan', 'Konsumsi / snack operasional', false)">Konsumsi</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Lainnya', '', true)">Lainnya</button>
+          </div>
+
+          <form id="depotExpenseForm" onsubmit="submitDepotExpense(event)">
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="depotExpTanggal">Tanggal</label>
+                <input type="date" id="depotExpTanggal" required>
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="depotExpSumber">Sumber Kas</label>
+                <select id="depotExpSumber" onchange="checkDepotExpenseBalance()">
+                  <option value="Kas Tunai Depot">Kas Laci Depot</option>
+                  <option value="Rekening Yayasan">Transfer Rekening</option>
+                </select>
+              </div>
+            </div>
+
+            <input type="hidden" id="depotExpKategori" value="BBM & Transport">
+
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="depotExpNominal">Nominal (Rp)</label>
+              <input type="number" id="depotExpNominal" inputmode="numeric" min="1" required placeholder="contoh: 200000" oninput="checkDepotExpenseBalance()">
+              <div class="pos-amt-row">
+                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(25000)">25rb</button>
+                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(50000)">50rb</button>
+                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(100000)">100rb</button>
+                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(150000)">150rb</button>
+                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(200000)">200rb</button>
+              </div>
+              <div id="depotExpSaldoWarn" class="hidden" style="font-size:11.5px; color:var(--amber); margin-top:4px;"></div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="depotExpKet">Keterangan</label>
+              <input type="text" id="depotExpKet" value="Beli bensin pickup" required placeholder="Tulis rincian pengeluaran...">
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="depotExpBukti">Foto Nota (Opsional)</label>
+              <input type="file" id="depotExpBukti" accept="image/*" onchange="previewDepotBukti(this)">
+              <div id="depotExpPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
+                <img id="depotExpPreviewImg" alt="Preview nota" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearDepotBukti()">Hapus Foto</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="btnDepotSaveExp">
+              <i class="fa-solid fa-save"></i> Simpan Pengeluaran
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB DEPOT 3: SETOR KE BENDAHARA -->
+      <section id="tabDepotSetor" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-building-columns"></i> Setor Kas Tunai ke Rekening Yayasan</h2>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+            Gunakan menu ini saat menyetorkan/mentransfer uang kas laci Depot ke Bendahara Umum.
+          </p>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="depotSetorNominal">Nominal Setor (Rp)</label>
+              <input type="number" id="depotSetorNominal" inputmode="numeric" min="1">
+            </div>
+            <div class="form-group">
+              <label for="depotSetorKet">Catatan Setoran</label>
+              <input type="text" id="depotSetorKet" value="Setoran kas tunai Ash Shalihin Water ke Bendahara">
+            </div>
+          </div>
+          <button type="button" class="btn btn-dark btn-mobile-full" id="btnDepotSetor" onclick="submitDepotSetoran()">
+            <i class="fa-solid fa-paper-plane"></i> Catat Setoran ke Rekening Yayasan
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB DEPOT 4: LAPORAN WA -->
+      <section id="tabDepotWa" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-brands fa-whatsapp text-green"></i> Salin Laporan WhatsApp</h2>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+            Otomatis merangkum transaksi Depot menjadi format <em>Daily Report</em> atau <em>Monthly Report Ash Shalihin Water</em> siap kirim ke grup WA.
+          </p>
+          <div class="filter-bar" style="margin-bottom:10px;">
+            <input type="date" id="depotWaDate">
+            <button type="button" class="btn btn-primary" onclick="generateDepotDailyWaText()">
+              <i class="fa-solid fa-calendar-day"></i> Salin Daily Report
+            </button>
+          </div>
+          <div class="filter-bar" style="margin-bottom:10px;">
+            <input type="month" id="depotWaMonth">
+            <button type="button" class="btn btn-dark" onclick="generateDepotWaText()">
+              <i class="fa-solid fa-file-lines"></i> Salin Monthly Report
+            </button>
+          </div>
+          <textarea id="depotWaOutput" rows="10" class="hidden" readonly></textarea>
         </div>
       </section>
 
@@ -747,7 +750,7 @@
   <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261202n"></script>
-  <script src="app.js?v=20261202n"></script>
+  <script src="config.js?v=20261202o"></script>
+  <script src="app.js?v=20261202o"></script>
 </body>
 </html>

@@ -260,8 +260,8 @@ async function loadDashboard() {
     if (!state.initialTabSelected) {
       state.initialTabSelected = true;
       if (state.user.unit === "Depot Air") {
-        var depotTabBtn = document.querySelector('[data-tab="tabKasirDepot"]');
-        switchTab("tabKasirDepot", depotTabBtn);
+        var depotTabBtn = document.querySelector('[data-tab="tabDepotJual"]');
+        switchTab("tabDepotJual", depotTabBtn);
       } else {
         var sumTabBtn = document.querySelector('[data-tab="tabRingkasan"]');
         switchTab("tabRingkasan", sumTabBtn);
@@ -287,6 +287,14 @@ function switchTab(tabId, btn) {
   });
   document.getElementById(tabId).classList.remove("hidden");
   if (btn) btn.classList.add("active");
+
+  var depotBar = document.getElementById("depotSummaryCards");
+  if (depotBar) {
+    var showDepotBar = state.user && state.user.unit === "Depot Air" &&
+      (tabId === "tabDepotJual" || tabId === "tabDepotKeluar" || tabId === "tabDepotSetor");
+    depotBar.classList.toggle("hidden", !showDepotBar);
+  }
+
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1403,15 +1411,6 @@ var DEPOT_PRODUCTS = [
   { id: "kecil", name: "Galon Kecil", price: 5000, icon: "fa-glass-water", kategori: "Penjualan Galon Kecil", unitLabel: "galon kecil" },
   { id: "gratis", name: "Gratis Pengisian", price: 0, icon: "fa-hand-holding-heart", kategori: "Gratis Pengisian Depot", unitLabel: "galon gratis" }
 ];
-
-function setDepotMode(mode) {
-  document.getElementById("posModeJual").classList.toggle("active", mode === "jual");
-  document.getElementById("posModeKeluar").classList.toggle("active", mode === "keluar");
-  document.getElementById("posModeSetor").classList.toggle("active", mode === "setor");
-  document.getElementById("depotPaneJual").classList.toggle("hidden", mode !== "jual");
-  document.getElementById("depotPaneKeluar").classList.toggle("hidden", mode !== "keluar");
-  document.getElementById("depotPaneSetor").classList.toggle("hidden", mode !== "setor");
-}
 
 function renderDepotSection() {
   var today = todayISO();
