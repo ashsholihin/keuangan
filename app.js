@@ -203,6 +203,7 @@ function switchTab(tabId, btn) {
   });
   document.getElementById(tabId).classList.remove("hidden");
   if (btn) btn.classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function populateSelects() {
@@ -448,12 +449,12 @@ function renderRingkasan() {
 
     walletRowsHtml +=
       "<tr>" +
-        "<td><strong>" + escapeHtml(d.nama_dompet) + "</strong></td>" +
-        "<td>" + escapeHtml(d.unit_terkait) + "</td>" +
-        "<td>" + formatRp(awal) + "</td>" +
-        '<td class="text-green">' + formatRp(masuk) + "</td>" +
-        '<td class="text-red">' + formatRp(keluar) + "</td>" +
-        "<td><strong>" + formatRp(akhir) + "</strong></td>" +
+        '<td data-label="Nama Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
+        '<td data-label="Unit">' + escapeHtml(d.unit_terkait) + "</td>" +
+        '<td data-label="Saldo Awal">' + formatRp(awal) + "</td>" +
+        '<td data-label="Masuk" class="text-green">' + formatRp(masuk) + "</td>" +
+        '<td data-label="Keluar" class="text-red">' + formatRp(keluar) + "</td>" +
+        '<td data-label="Saldo Akhir"><strong>' + formatRp(akhir) + "</strong></td>" +
       "</tr>";
   });
   document.getElementById("walletTableBody").innerHTML = walletRowsHtml || '<tr><td colspan="6">Belum ada data dompet.</td></tr>';
@@ -510,10 +511,10 @@ function renderRingkasan() {
     var net = m - k;
     unitRowsHtml +=
       "<tr>" +
-        "<td><strong>" + escapeHtml(u) + "</strong></td>" +
-        '<td class="text-green">' + formatRp(m) + "</td>" +
-        '<td class="text-red">' + formatRp(k) + "</td>" +
-        '<td class="' + (net >= 0 ? "text-green" : "text-red") + '"><strong>' + formatRp(net) + "</strong></td>" +
+        '<td data-label="Unit / Program"><strong>' + escapeHtml(u) + "</strong></td>" +
+        '<td data-label="Pemasukan" class="text-green">' + formatRp(m) + "</td>" +
+        '<td data-label="Pengeluaran" class="text-red">' + formatRp(k) + "</td>" +
+        '<td data-label="Selisih (Netto)" class="' + (net >= 0 ? "text-green" : "text-red") + '"><strong>' + formatRp(net) + "</strong></td>" +
       "</tr>";
   });
   document.getElementById("unitTableBody").innerHTML = unitRowsHtml;
@@ -568,13 +569,13 @@ function renderRiwayat() {
 
     html +=
       "<tr>" +
-        "<td>" + escapeHtml(t.tanggal) + '<div style="font-size:11px; color:var(--muted);">Oleh: ' + escapeHtml(t.diinput_oleh) + "</div></td>" +
-        "<td><strong>" + escapeHtml(t.unit) + "</strong><div>" + escapeHtml(t.kategori) + "</div></td>" +
-        '<td><span class="badge ' + jenisClass + '">' + escapeHtml(t.jenis) + '</span><div style="margin-top:4px;">' + alur + "</div></td>" +
-        "<td><strong>" + formatRp(t.nominal) + "</strong></td>" +
-        "<td>" + (t.penerima ? "<div><em>" + escapeHtml(t.penerima) + "</em></div>" : "") + escapeHtml(t.keterangan) + buktiLink + "</td>" +
-        '<td><span class="badge ' + statusClass + '">' + escapeHtml(t.status) + "</span></td>" +
-        '<td class="no-print" style="white-space:nowrap;">' + (aksiHtml || "-") + "</td>" +
+        '<td data-label="Tanggal"><div>' + escapeHtml(t.tanggal) + '<div style="font-size:11px; color:var(--muted);">Oleh: ' + escapeHtml(t.diinput_oleh) + "</div></div></td>" +
+        '<td data-label="Unit & Kategori"><div><strong>' + escapeHtml(t.unit) + "</strong><div>" + escapeHtml(t.kategori) + "</div></div></td>" +
+        '<td data-label="Alur Kas"><div><span class="badge ' + jenisClass + '">' + escapeHtml(t.jenis) + '</span><div style="margin-top:4px;">' + alur + "</div></div></td>" +
+        '<td data-label="Nominal"><strong>' + formatRp(t.nominal) + "</strong></td>" +
+        '<td data-label="Keterangan / Bukti"><div>' + (t.penerima ? "<div><em>" + escapeHtml(t.penerima) + "</em></div>" : "") + escapeHtml(t.keterangan) + buktiLink + "</div></td>" +
+        '<td data-label="Status"><span class="badge ' + statusClass + '">' + escapeHtml(t.status) + "</span></td>" +
+        '<td data-label="Aksi" class="no-print" style="white-space:nowrap;"><div>' + (aksiHtml || "-") + "</div></td>" +
       "</tr>";
   });
 
@@ -646,13 +647,13 @@ function renderPenerima() {
 
     html +=
       "<tr>" +
-        "<td>" + escapeHtml(p.program) + "</td>" +
-        "<td><strong>" + escapeHtml(p.nama) + "</strong></td>" +
-        "<td>" + escapeHtml(p.keterangan) + "</td>" +
-        "<td>" + formatRp(p.nominal_rutin) + "</td>" +
-        '<td>' + (sudahSalur ? '<span class="badge badge-ok">Sudah Disalurkan</span>' : '<span class="badge badge-pending">Belum Bulan Ini</span>') + "</td>" +
-        "<td>" + escapeHtml(p.aktif) + "</td>" +
-        '<td><button class="btn btn-outline btn-sm" onclick="togglePenerima(\'' + escapeHtml(p.id) + '\')">Ubah Aktif</button></td>' +
+        '<td data-label="Program">' + escapeHtml(p.program) + "</td>" +
+        '<td data-label="Nama"><strong>' + escapeHtml(p.nama) + "</strong></td>" +
+        '<td data-label="Keterangan">' + escapeHtml(p.keterangan) + "</td>" +
+        '<td data-label="Nominal Rutin">' + formatRp(p.nominal_rutin) + "</td>" +
+        '<td data-label="Status Bulan Ini">' + (sudahSalur ? '<span class="badge badge-ok">Sudah Disalurkan</span>' : '<span class="badge badge-pending">Belum Bulan Ini</span>') + "</td>" +
+        '<td data-label="Aktif">' + escapeHtml(p.aktif) + "</td>" +
+        '<td data-label="Aksi"><button class="btn btn-outline btn-sm" onclick="togglePenerima(\'' + escapeHtml(p.id) + '\')">Ubah Aktif</button></td>' +
       "</tr>";
   });
   document.getElementById("penerimaTableBody").innerHTML = html || '<tr><td colspan="7">Belum ada data penerima.</td></tr>';
@@ -701,10 +702,10 @@ function renderSettings() {
   state.dompet.forEach(function(d) {
     dHtml +=
       "<tr>" +
-        "<td><strong>" + escapeHtml(d.nama_dompet) + "</strong></td>" +
-        "<td>" + escapeHtml(d.unit_terkait) + "</td>" +
-        '<td><input type="number" id="saldoAwal-' + escapeHtml(d.id) + '" value="' + Number(d.saldo_awal || 0) + '"></td>' +
-        '<td><button class="btn btn-dark btn-sm" onclick="saveSaldoAwal(\'' + escapeHtml(d.id) + '\')">Simpan</button></td>' +
+        '<td data-label="Nama Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
+        '<td data-label="Unit Terkait">' + escapeHtml(d.unit_terkait) + "</td>" +
+        '<td data-label="Saldo Awal (Rp)" class="cell-stack"><input type="number" inputmode="numeric" id="saldoAwal-' + escapeHtml(d.id) + '" value="' + Number(d.saldo_awal || 0) + '"></td>' +
+        '<td data-label="Simpan"><button class="btn btn-dark btn-sm" onclick="saveSaldoAwal(\'' + escapeHtml(d.id) + '\')">Simpan</button></td>' +
       "</tr>";
   });
   document.getElementById("dompetSettingBody").innerHTML = dHtml;
@@ -713,11 +714,11 @@ function renderSettings() {
   state.users.forEach(function(u) {
     uHtml +=
       "<tr>" +
-        "<td>" + escapeHtml(u.nama) + "</td>" +
-        "<td><code>" + escapeHtml(u.username) + "</code></td>" +
-        "<td>" + escapeHtml(u.role) + "</td>" +
-        "<td>" + escapeHtml(u.unit) + "</td>" +
-        "<td>" + escapeHtml(u.aktif) + "</td>" +
+        '<td data-label="Nama">' + escapeHtml(u.nama) + "</td>" +
+        '<td data-label="Username"><code>' + escapeHtml(u.username) + "</code></td>" +
+        '<td data-label="Role">' + escapeHtml(u.role) + "</td>" +
+        '<td data-label="Unit">' + escapeHtml(u.unit) + "</td>" +
+        '<td data-label="Aktif">' + escapeHtml(u.aktif) + "</td>" +
       "</tr>";
   });
   document.getElementById("usersTableBody").innerHTML = uHtml;
@@ -916,15 +917,15 @@ function renderWaPreview() {
 
     html +=
       "<tr>" +
-        '<td><input type="date" value="' + escapeHtml(r.tanggal) + '" onchange="updateWaRow(' + idx + ', \'tanggal\', this.value)"></td>' +
-        '<td><select onchange="updateWaRow(' + idx + ', \'jenis\', this.value)">' +
+        '<td data-label="Tanggal" class="cell-stack"><input type="date" value="' + escapeHtml(r.tanggal) + '" onchange="updateWaRow(' + idx + ', \'tanggal\', this.value)"></td>' +
+        '<td data-label="Jenis" class="cell-stack"><select onchange="updateWaRow(' + idx + ', \'jenis\', this.value)">' +
           '<option value="Pemasukan"' + (r.jenis === "Pemasukan" ? " selected" : "") + ">Pemasukan</option>" +
           '<option value="Pengeluaran"' + (r.jenis === "Pengeluaran" ? " selected" : "") + ">Pengeluaran</option>" +
         "</select></td>" +
-        '<td><input type="text" value="' + escapeHtml(r.kategori) + '" onchange="updateWaRow(' + idx + ', \'kategori\', this.value)"></td>' +
-        '<td><input type="number" min="1" value="' + Number(r.nominal || 0) + '" onchange="updateWaRow(' + idx + ', \'nominal\', Number(this.value))"></td>' +
-        '<td><input type="text" value="' + escapeHtml(r.keterangan) + '" onchange="updateWaRow(' + idx + ', \'keterangan\', this.value)"></td>' +
-        '<td><button type="button" class="btn btn-danger btn-sm" onclick="removeWaRow(' + idx + ')"><i class="fa-solid fa-trash"></i></button></td>' +
+        '<td data-label="Kategori" class="cell-stack"><input type="text" value="' + escapeHtml(r.kategori) + '" onchange="updateWaRow(' + idx + ', \'kategori\', this.value)"></td>' +
+        '<td data-label="Nominal (Rp)" class="cell-stack"><input type="number" inputmode="numeric" min="1" value="' + Number(r.nominal || 0) + '" onchange="updateWaRow(' + idx + ', \'nominal\', Number(this.value))"></td>' +
+        '<td data-label="Keterangan" class="cell-stack"><input type="text" value="' + escapeHtml(r.keterangan) + '" onchange="updateWaRow(' + idx + ', \'keterangan\', this.value)"></td>' +
+        '<td data-label="Hapus"><button type="button" class="btn btn-danger btn-sm" onclick="removeWaRow(' + idx + ')"><i class="fa-solid fa-trash"></i> Hapus</button></td>' +
       "</tr>";
   });
 

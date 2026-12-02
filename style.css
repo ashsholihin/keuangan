@@ -18,6 +18,11 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  overflow-x: hidden;
 }
 
 body {
@@ -258,12 +263,14 @@ input:focus, select:focus, textarea:focus {
   justify-content: center;
   gap: 7px;
   padding: 10px 16px;
+  min-height: 42px;
   border-radius: 8px;
   border: none;
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
   font-family: inherit;
+  touch-action: manipulation;
 }
 
 .btn-primary { background: var(--accent); color: #fff; }
@@ -372,6 +379,211 @@ th {
   font-size: 14px;
   z-index: 100;
   box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+}
+
+/* Mobile-Friendly Layout & Bottom Nav */
+@media (max-width: 768px) {
+  .auth-card {
+    padding: 22px 18px;
+  }
+
+  .topbar {
+    padding: 10px 14px;
+  }
+
+  .topbar-inner {
+    gap: 8px;
+  }
+
+  .topbar-title {
+    font-size: 15px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .user-pill {
+    font-size: 12px;
+    padding: 4px 10px;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .container {
+    margin: 12px auto;
+    padding: 0 12px 92px;
+  }
+
+  .card {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  /* Bottom Navigation Bar */
+  .nav-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    background: #ffffff;
+    border-top: 1px solid var(--border);
+    margin: 0;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    gap: 4px;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+    justify-content: flex-start;
+  }
+
+  .tab-btn {
+    flex: 1 0 auto;
+    min-width: 72px;
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 6px;
+    font-size: 11px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    position: relative;
+  }
+
+  .tab-btn i {
+    font-size: 16px;
+  }
+
+  .tab-btn.active {
+    background: #ecfdf5;
+    color: var(--accent);
+  }
+
+  #pendingCountBadge {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    padding: 1px 5px;
+    font-size: 10px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+
+  .stat-value {
+    font-size: 16px;
+    word-break: break-word;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  input, select, textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .jenis-opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    padding: 10px 6px;
+  }
+
+  .filter-bar > * {
+    flex: 1 1 100%;
+  }
+
+  .btn-mobile-full {
+    width: 100%;
+  }
+
+  /* Responsive Table -> Mobile Card */
+  .mobile-cards thead {
+    display: none;
+  }
+
+  .mobile-cards,
+  .mobile-cards tbody,
+  .mobile-cards tr,
+  .mobile-cards td {
+    display: block;
+    width: 100%;
+  }
+
+  .mobile-cards tr {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+
+  .mobile-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px dashed #e2e8f0;
+    text-align: right;
+  }
+
+  .mobile-cards td:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .mobile-cards td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .mobile-cards td.cell-stack {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+    gap: 4px;
+  }
+
+  .mobile-cards td[colspan] {
+    display: block;
+    text-align: center;
+    border-bottom: none;
+  }
+
+  .mobile-cards td[colspan]::before {
+    display: none;
+  }
+
+  .toast {
+    bottom: 82px;
+    left: 14px;
+    right: 14px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media print {
