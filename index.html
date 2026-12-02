@@ -9,12 +9,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202g">
+  <link rel="stylesheet" href="style.css?v=20261202h">
 </head>
 <body>
 
+  <!-- LAYAR LOADING AWAL -->
+  <div id="loadingScreen" class="auth-screen">
+    <div style="text-align:center; color:var(--muted); font-size:14px;">
+      <i class="fa-solid fa-spinner fa-spin" style="font-size:24px; margin-bottom:10px; color:var(--primary);"></i>
+      <div>Memuat data yayasan...</div>
+    </div>
+  </div>
+
   <!-- LAYAR LOGIN -->
-  <div id="authScreen" class="auth-screen">
+  <div id="authScreen" class="auth-screen hidden">
     <div class="auth-card">
       <div class="brand-badge">
         <i class="fa-solid fa-mosque"></i> Keuangan Terpadu Yayasan
@@ -687,7 +695,7 @@
   <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261202g"></script>
-  <script src="app.js?v=20261202g"></script>
+  <script src="config.js?v=20261202h"></script>
+  <script src="app.js?v=20261202h"></script>
 </body>
 </html>

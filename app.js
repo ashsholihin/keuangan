@@ -122,14 +122,21 @@ document.addEventListener("DOMContentLoaded", function() {
   document.getElementById("filterMonthRingkasan").value = currentMonthISO();
   document.getElementById("filterTrxMonth").value = currentMonthISO();
 
-  var savedAuth = sessionStorage.getItem("yayasan_auth");
+  var savedAuth = localStorage.getItem("yayasan_auth") || sessionStorage.getItem("yayasan_auth");
   if (savedAuth && getGasUrl()) {
     try {
       state.auth = JSON.parse(savedAuth);
+      localStorage.setItem("yayasan_auth", savedAuth);
       loadDashboard();
     } catch (e) {
+      localStorage.removeItem("yayasan_auth");
       sessionStorage.removeItem("yayasan_auth");
+      document.getElementById("loadingScreen").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
     }
+  } else {
+    document.getElementById("loadingScreen").classList.add("hidden");
+    document.getElementById("authScreen").classList.remove("hidden");
   }
 
   document.getElementById("loginForm").addEventListener("submit", handleLogin);
@@ -154,7 +161,7 @@ async function handleLogin(e) {
     state.auth = null;
     var res = await apiCall("login", { username: username, pin: pin });
     state.auth = { username: username, pin: pin };
-    sessionStorage.setItem("yayasan_auth", JSON.stringify(state.auth));
+    localStorage.setItem("yayasan_auth", JSON.stringify(state.auth));
     state.user = res.user;
     await loadDashboard();
   } catch (err) {
@@ -167,10 +174,12 @@ async function handleLogin(e) {
 }
 
 function logout() {
+  localStorage.removeItem("yayasan_auth");
   sessionStorage.removeItem("yayasan_auth");
   state.auth = null;
   state.user = null;
   state.initialTabSelected = false;
+  document.getElementById("loadingScreen").classList.add("hidden");
   document.getElementById("appScreen").classList.add("hidden");
   document.getElementById("authScreen").classList.remove("hidden");
   document.getElementById("loginPin").value = "";
@@ -196,6 +205,7 @@ async function loadDashboard() {
     state.users = data.users || [];
     state.units = data.units || [];
 
+    document.getElementById("loadingScreen").classList.add("hidden");
     document.getElementById("authScreen").classList.add("hidden");
     document.getElementById("appScreen").classList.remove("hidden");
     document.getElementById("userBadge").textContent =
@@ -228,6 +238,9 @@ async function loadDashboard() {
     showToast(err.message);
     if (err.message.toLowerCase().indexOf("sesi") !== -1) {
       logout();
+    } else if (document.getElementById("appScreen").classList.contains("hidden")) {
+      document.getElementById("loadingScreen").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
     }
   }
 }
