@@ -409,6 +409,7 @@ function populateSelects() {
     unitSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + '</option>');
     filterUnit.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + '</option>');
   });
+  if (!isBendahara) filterUnit.value = "";
 
   var sumberSel = document.getElementById("trxDompetSumber");
   var tujuanSel = document.getElementById("trxDompetTujuan");
@@ -1114,40 +1115,6 @@ function renderSettings() {
       "</tr>";
   });
   document.getElementById("usersTableBody").innerHTML = uHtml;
-}
-
-function exportCSV() {
-  var rows = getFilteredTransaksi();
-  var header = ["Tanggal", "Unit", "Keterangan", "Pemasukan", "Pengeluaran"];
-  var lines = [header.join(",")];
-  var totIn = 0, totOut = 0;
-
-  rows.forEach(function(t) {
-    if (t.jenis === "Mutasi") return;
-    var nom = Number(t.nominal || 0);
-    var pMasuk = t.jenis === "Pemasukan" ? nom : 0;
-    var pKeluar = t.jenis === "Pengeluaran" ? nom : 0;
-    if (t.status !== "Ditolak") {
-      totIn += pMasuk;
-      totOut += pKeluar;
-    }
-
-    var ketFull = (t.penerima ? t.penerima + " - " : "") + (t.keterangan || t.kategori || "");
-    var vals = [
-      formatTanggalIndo(t.tanggal), t.unit, ketFull, pMasuk, pKeluar
-    ].map(function(v) {
-      return '"' + String(v === undefined || v === null ? "" : v).replace(/"/g, '""') + '"';
-    });
-    lines.push(vals.join(","));
-  });
-
-  lines.push(['""', '"TOTAL"', '"Selisih: ' + (totIn - totOut) + '"', totIn, totOut].join(","));
-
-  var blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "laporan-keuangan-yayasan-" + todayISO() + ".csv";
-  a.click();
 }
 
 // =========================

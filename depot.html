@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202w">
+  <link rel="stylesheet" href="style.css?v=20261202x">
 </head>
 <body>
 
@@ -534,27 +534,24 @@
           <div class="card-header no-print">
             <h2 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Daftar Transaksi</h2>
             <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; cursor:pointer; margin-right:4px;">
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; cursor:pointer; margin-right:2px;">
                 <input type="checkbox" id="chkPrintNotas" style="width:auto; min-height:auto;"> Sertakan Nota
               </label>
               <button class="btn btn-dark btn-sm" onclick="printLaporanFormal()">
                 <i class="fa-solid fa-print"></i> Cetak Laporan
               </button>
-              <button class="btn btn-outline btn-sm" onclick="exportCSV()">
-                <i class="fa-solid fa-file-csv"></i> Export CSV
-              </button>
             </div>
           </div>
 
-          <div class="filter-bar no-print" style="margin-bottom:14px;">
+          <div class="filter-bar filter-bar-compact no-print" style="margin-bottom:12px;">
             <input type="month" id="filterTrxMonth" onchange="renderRiwayat()">
-            <select id="filterTrxUnit" onchange="renderRiwayat()"></select>
             <select id="filterTrxStatus" onchange="renderRiwayat()">
               <option value="">Semua Status</option>
               <option value="Pending">Pending</option>
               <option value="Disetujui">Disetujui</option>
               <option value="Ditolak">Ditolak</option>
             </select>
+            <select id="filterTrxUnit" class="bendahara-only hidden" onchange="renderRiwayat()"></select>
             <input type="text" id="filterTrxSearch" placeholder="Cari keterangan..." oninput="renderRiwayat()">
           </div>
 
@@ -747,7 +744,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "depot";</script>
-  <script src="config.js?v=20261202w"></script>
-  <script src="app.js?v=20261202w"></script>
+  <script src="config.js?v=20261202x"></script>
+  <script src="app.js?v=20261202x"></script>
 </body>
 </html>
