@@ -608,6 +608,31 @@ function doPost(e) {
       return jsonResponse({ ok: true, id: newUid });
     }
 
+    if (action === "updateUser") {
+      if (authUser.role !== "bendahara") {
+        return jsonResponse({ ok: false, error: "Hanya Bendahara Umum yang dapat mengubah akun." });
+      }
+      var uRows = sheetToObjects(SHEET_USERS);
+      var sUsersEdit = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_USERS);
+      for (var eu = 0; eu < uRows.length; eu++) {
+        if (uRows[eu].id === body.id) {
+          if (body.pin !== undefined && String(body.pin).trim() !== "") {
+            var newPin = String(body.pin).trim();
+            if (newPin.length < 4) {
+              return jsonResponse({ ok: false, error: "PIN/Password minimal 4 karakter." });
+            }
+            sUsersEdit.getRange(uRows[eu]._row, 4).setValue(newPin);
+          }
+          if (body.toggleAktif) {
+            var nextAktif = String(uRows[eu].aktif).toUpperCase() === "YA" ? "TIDAK" : "YA";
+            sUsersEdit.getRange(uRows[eu]._row, 7).setValue(nextAktif);
+          }
+          return jsonResponse({ ok: true });
+        }
+      }
+      return jsonResponse({ ok: false, error: "Akun tidak ditemukan." });
+    }
+
     if (action === "updateSaldoAwal") {
       if (authUser.role !== "bendahara") {
         return jsonResponse({ ok: false, error: "Akses ditolak." });

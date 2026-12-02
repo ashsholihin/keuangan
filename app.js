@@ -956,6 +956,36 @@ async function saveSaldoAwal(id) {
   }
 }
 
+async function saveUserPin(id, username) {
+  var inp = document.getElementById("userPin-" + id);
+  var newPin = inp ? inp.value.trim() : "";
+  if (newPin.length < 4) {
+    showToast("PIN / Password baru minimal 4 karakter.");
+    return;
+  }
+  try {
+    await apiCall("updateUser", { id: id, pin: newPin });
+    if (state.auth && String(state.auth.username).toLowerCase() === String(username).toLowerCase()) {
+      state.auth.pin = newPin;
+      localStorage.setItem("yayasan_auth", JSON.stringify(state.auth));
+    }
+    inp.value = "";
+    showToast("Password akun " + username + " berhasil diubah!");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function toggleUserAktif(id) {
+  try {
+    await apiCall("updateUser", { id: id, toggleAktif: true });
+    showToast("Status akun diperbarui.");
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
 function renderSettings() {
   var dHtml = "";
   state.dompet.forEach(function(d) {
@@ -971,13 +1001,18 @@ function renderSettings() {
 
   var uHtml = "";
   state.users.forEach(function(u) {
+    var isAktif = String(u.aktif).toUpperCase() === "YA";
     uHtml +=
       "<tr>" +
-        '<td data-label="Nama">' + escapeHtml(u.nama) + "</td>" +
+        '<td data-label="Nama"><strong>' + escapeHtml(u.nama) + "</strong></td>" +
         '<td data-label="Username"><code>' + escapeHtml(u.username) + "</code></td>" +
-        '<td data-label="Role">' + escapeHtml(u.role) + "</td>" +
-        '<td data-label="Unit">' + escapeHtml(u.unit) + "</td>" +
-        '<td data-label="Aktif">' + escapeHtml(u.aktif) + "</td>" +
+        '<td data-label="Role / Unit">' + escapeHtml(u.role === "bendahara" ? "Bendahara Umum" : "PJ " + u.unit) + "</td>" +
+        '<td data-label="PIN / PW Baru" class="cell-stack"><input type="password" id="userPin-' + escapeHtml(u.id) + '" placeholder="Ketik PW baru..."></td>' +
+        '<td data-label="Status"><span class="badge ' + (isAktif ? "badge-ok" : "badge-tolak") + '">' + (isAktif ? "Aktif" : "Nonaktif") + "</span></td>" +
+        '<td data-label="Aksi" style="white-space:nowrap;">' +
+          '<button class="btn btn-dark btn-sm" onclick="saveUserPin(\'' + escapeHtml(u.id) + '\', \'' + escapeHtml(u.username) + '\')">Simpan PW</button> ' +
+          '<button class="btn btn-outline btn-sm" onclick="toggleUserAktif(\'' + escapeHtml(u.id) + '\')">' + (isAktif ? "Nonaktifkan" : "Aktifkan") + "</button>" +
+        "</td>" +
       "</tr>";
   });
   document.getElementById("usersTableBody").innerHTML = uHtml;

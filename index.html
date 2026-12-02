@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202o">
+  <link rel="stylesheet" href="style.css?v=20261202p">
 </head>
 <body>
 
@@ -48,7 +48,7 @@
         </div>
         <div class="form-group">
           <label for="loginPin">PIN / Password</label>
-          <input type="password" id="loginPin" inputmode="numeric" placeholder="Masukkan PIN" required autocomplete="current-password">
+          <input type="password" id="loginPin" placeholder="Masukkan PIN / Password" required autocomplete="current-password">
         </div>
         <button type="submit" class="btn btn-primary btn-block" id="btnLogin">
           <i class="fa-solid fa-right-to-bracket"></i> Masuk
@@ -56,7 +56,7 @@
       </form>
 
       <p style="margin-top:16px; font-size:12px; color:var(--muted); text-align:center;">
-        Default awal: <code>bendahara</code> / <code>paud</code> / <code>tpq</code> / <code>depot</code> / <code>pdam</code> / <code>ambulance</code> (PIN: <code>123456</code>). Segera ubah PIN di Google Sheets setelah setup.
+        Hubungi Bendahara Umum jika lupa username atau PIN/Password akun Anda.
       </p>
     </div>
   </div>
@@ -734,9 +734,10 @@
                 <tr>
                   <th>Nama</th>
                   <th>Username</th>
-                  <th>Role</th>
-                  <th>Unit</th>
-                  <th>Aktif</th>
+                  <th>Role / Unit</th>
+                  <th>PIN / Password Baru</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
               <tbody id="usersTableBody"></tbody>
@@ -750,7 +751,7 @@
   <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261202o"></script>
-  <script src="app.js?v=20261202o"></script>
+  <script src="config.js?v=20261202p"></script>
+  <script src="app.js?v=20261202p"></script>
 </body>
 </html>
