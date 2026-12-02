@@ -1,3 +1,32 @@
+var INCOME_CATEGORIES = [
+  "Donasi / Infaq",
+  "Setoran PDAM Masjid",
+  "Penjualan Galon Personal",
+  "Penjualan Galon Agen",
+  "Penjualan Air Masak (Jerigen)",
+  "Penjualan Galon Kecil",
+  "Gratis Pengisian Depot",
+  "SPP / Infaq PAUD",
+  "SPP / Infaq TPQ",
+  "Layanan Ambulance",
+  "Lainnya"
+];
+
+var EXPENSE_CATEGORIES = [
+  "BBM & Transport",
+  "Perawatan Kendaraan",
+  "Listrik",
+  "Air / PDAM",
+  "Perlengkapan & Bahan",
+  "Kebersihan & Gedung",
+  "Honor & SDM",
+  "Konsumsi & Kegiatan",
+  "Kajian & Dakwah",
+  "Santunan Fakir Miskin",
+  "Beasiswa Mahasiswa Binaan",
+  "Lainnya"
+];
+
 var state = {
   auth: null,
   user: null,
@@ -120,7 +149,7 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   document.getElementById("trxTanggal").value = todayISO();
-  document.getElementById("filterMonthRingkasan").value = currentMonthISO();
+  document.getElementById("filterMonthRingkasan").value = todayISO().slice(5, 7);
   document.getElementById("filterTrxMonth").value = currentMonthISO();
 
   var savedAuth = localStorage.getItem("yayasan_auth") || sessionStorage.getItem("yayasan_auth");
@@ -312,6 +341,37 @@ function populateSelects() {
     }
   }
 
+  // Populate kategori dropdown di Pengeluaran Depot
+  var depotCatSel = document.getElementById("depotExpKategori");
+  if (depotCatSel) {
+    var prevDepotCat = depotCatSel.value;
+    depotCatSel.innerHTML = "";
+    EXPENSE_CATEGORIES.forEach(function(c) {
+      depotCatSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>");
+    });
+    depotCatSel.value = prevDepotCat || "BBM & Transport";
+  }
+
+  // Populate filter tahun di tab Ringkasan
+  var yearSel = document.getElementById("filterYearRingkasan");
+  if (yearSel) {
+    var curYear = todayISO().slice(0, 4);
+    var prevYear = yearSel.value;
+    var yearsMap = {};
+    yearsMap[curYear] = true;
+    state.transaksi.forEach(function(t) {
+      var y = String(t.tanggal || "").slice(0, 4);
+      if (/^\d{4}$/.test(y)) yearsMap[y] = true;
+    });
+    var years = Object.keys(yearsMap).sort().reverse();
+    yearSel.innerHTML = '<option value="">Semua Tahun</option>';
+    years.forEach(function(y) {
+      yearSel.insertAdjacentHTML("beforeend", '<option value="' + y + '">Tahun ' + y + "</option>");
+    });
+    yearSel.value = yearSel.dataset.initialized ? prevYear : curYear;
+    yearSel.dataset.initialized = "1";
+  }
+
   setJenis(state.currentJenis);
 }
 
@@ -363,7 +423,32 @@ function onUnitOrJenisChange() {
   var unit = document.getElementById("trxUnit").value;
   var wrapPen = document.getElementById("wrapPenerima");
   var selPen = document.getElementById("trxPenerimaSelect");
+  var selKat = document.getElementById("trxKategori");
   var isBendahara = state.user && state.user.role === "bendahara";
+
+  if (selKat) {
+    var listKat = [];
+    if (state.currentJenis === "Pemasukan") listKat = INCOME_CATEGORIES;
+    else if (state.currentJenis === "Pengeluaran") listKat = EXPENSE_CATEGORIES;
+    else listKat = ["Setoran Tunai ke Rekening", "Transfer Antar Rekening", "Drop Kas Operasional", "Lainnya"];
+
+    selKat.innerHTML = "";
+    listKat.forEach(function(c) {
+      selKat.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + "</option>");
+    });
+
+    if (state.currentJenis === "Pemasukan") {
+      if (unit === "PAUD") selKat.value = "SPP / Infaq PAUD";
+      else if (unit === "TPQ") selKat.value = "SPP / Infaq TPQ";
+      else if (unit === "PDAM Masjid") selKat.value = "Setoran PDAM Masjid";
+      else if (unit === "Ambulance") selKat.value = "Layanan Ambulance";
+      else if (unit === "Donasi Umum") selKat.value = "Donasi / Infaq";
+    } else if (state.currentJenis === "Pengeluaran") {
+      if (unit === "Beasiswa Mahasiswa") selKat.value = "Beasiswa Mahasiswa Binaan";
+      else if (unit === "Fakir Miskin") selKat.value = "Santunan Fakir Miskin";
+      else if (unit === "Ambulance") selKat.value = "BBM & Transport";
+    }
+  }
 
   if (isBendahara) {
     var defWallet = pickDefaultWalletForUnit(unit);
@@ -503,10 +588,14 @@ function setRingkasanSemuaBulan() {
 }
 
 function renderRingkasan() {
+  var year = document.getElementById("filterYearRingkasan") ? document.getElementById("filterYearRingkasan").value : "";
   var month = document.getElementById("filterMonthRingkasan").value;
   var activeAll = state.transaksi.filter(function(t) { return t.status !== "Ditolak"; });
   var activePeriod = activeAll.filter(function(t) {
-    return !month || String(t.tanggal).slice(0, 7) === month;
+    var tStr = String(t.tanggal || "");
+    if (year && tStr.slice(0, 4) !== year) return false;
+    if (month && tStr.slice(5, 7) !== month) return false;
+    return true;
   });
 
   // Hitung saldo tiap dompet (kumulatif semua waktu, termasuk Pending; Sah = Disetujui)
@@ -548,24 +637,30 @@ function renderRingkasan() {
   var totalMasukPeriod = 0;
   var totalKeluarPeriod = 0;
   var unitMap = {};
+  var catMap = {};
   var unitList = state.user.role === "bendahara" ? state.units : [state.user.unit];
   unitList.forEach(function(u) { unitMap[u] = { masuk: 0, keluar: 0 }; });
 
   activePeriod.forEach(function(t) {
     var nom = Number(t.nominal || 0);
     if (!unitMap[t.unit]) unitMap[t.unit] = { masuk: 0, keluar: 0 };
+    var catName = t.kategori || "Lainnya";
     if (t.jenis === "Pemasukan") {
       totalMasukPeriod += nom;
       unitMap[t.unit].masuk += nom;
+      if (!catMap[catName]) catMap[catName] = { masuk: 0, keluar: 0 };
+      catMap[catName].masuk += nom;
     } else if (t.jenis === "Pengeluaran") {
       totalKeluarPeriod += nom;
       unitMap[t.unit].keluar += nom;
+      if (!catMap[catName]) catMap[catName] = { masuk: 0, keluar: 0 };
+      catMap[catName].keluar += nom;
     }
   });
 
   var surplus = totalMasukPeriod - totalKeluarPeriod;
   var pendingCount = state.transaksi.filter(function(t) { return t.status === "Pending"; }).length;
-  var labelPeriode = month || "Semua";
+  var labelPeriode = (year ? (month ? year + "-" + month : "Tahun " + year) : (month ? "Bulan " + month : "Semua"));
 
   document.getElementById("summaryCards").innerHTML =
     '<div class="stat-card">' +
@@ -600,6 +695,23 @@ function renderRingkasan() {
       "</tr>";
   });
   document.getElementById("unitTableBody").innerHTML = unitRowsHtml;
+
+  var catKeys = Object.keys(catMap).sort(function(a, b) {
+    return (catMap[b].keluar + catMap[b].masuk) - (catMap[a].keluar + catMap[a].masuk);
+  });
+  var catRowsHtml = "";
+  catKeys.forEach(function(c) {
+    catRowsHtml +=
+      "<tr>" +
+        '<td data-label="Kategori"><strong>' + escapeHtml(c) + "</strong></td>" +
+        '<td data-label="Pemasukan" class="text-green num-col">' + (catMap[c].masuk ? formatRp(catMap[c].masuk) : "-") + "</td>" +
+        '<td data-label="Pengeluaran" class="text-red num-col">' + (catMap[c].keluar ? formatRp(catMap[c].keluar) : "-") + "</td>" +
+      "</tr>";
+  });
+  var catBodyEl = document.getElementById("categoryTableBody");
+  if (catBodyEl) {
+    catBodyEl.innerHTML = catRowsHtml || '<tr><td colspan="3" style="text-align:center; color:var(--muted);">Belum ada transaksi pada periode ini.</td></tr>';
+  }
 }
 
 function formatTanggalIndo(iso) {
@@ -957,14 +1069,18 @@ function detectReportEndDate(text) {
 
 function guessExpenseCategory(desc) {
   var d = desc.toLowerCase();
-  if (d.indexOf("kajian") !== -1 || d.indexOf("ustadz") !== -1 || d.indexOf("dakwah") !== -1) return "Kajian / Dakwah";
-  if (d.indexOf("bensin") !== -1 || d.indexOf("bbm") !== -1 || d.indexOf("solar") !== -1 || d.indexOf("pickup") !== -1) return "BBM & Transport";
-  if (d.indexOf("segel") !== -1 || d.indexOf("tutup") !== -1 || d.indexOf("galon") !== -1) return "Perlengkapan Galon";
-  if (d.indexOf("lab") !== -1 || d.indexOf("uji") !== -1) return "Uji Lab & Kualitas";
-  if (d.indexOf("listrik") !== -1 || d.indexOf("token") !== -1 || d.indexOf("pam") !== -1 || d.indexOf("pdam") !== -1) return "Listrik & Air";
-  if (d.indexOf("soklin") !== -1 || d.indexOf("sabun") !== -1 || d.indexOf("bersih") !== -1) return "Kebersihan & Perawatan";
-  if (d.indexOf("snack") !== -1 || d.indexOf("minum") !== -1 || d.indexOf("makan") !== -1 || d.indexOf("konsumsi") !== -1) return "Konsumsi & Perawatan";
-  return "Operasional Unit";
+  if (d.indexOf("servis") !== -1 || d.indexOf("oli") !== -1 || d.indexOf("ban") !== -1 || d.indexOf("bengkel") !== -1 || d.indexOf("rem") !== -1 || d.indexOf("aki") !== -1) return "Perawatan Kendaraan";
+  if (d.indexOf("bensin") !== -1 || d.indexOf("bbm") !== -1 || d.indexOf("solar") !== -1 || d.indexOf("pickup") !== -1 || d.indexOf("pertalite") !== -1) return "BBM & Transport";
+  if (d.indexOf("listrik") !== -1 || d.indexOf("token") !== -1 || d.indexOf("pln") !== -1) return "Listrik";
+  if (d.indexOf("pam") !== -1 || d.indexOf("pdam") !== -1) return "Air / PDAM";
+  if (d.indexOf("segel") !== -1 || d.indexOf("tutup") !== -1 || d.indexOf("galon") !== -1 || d.indexOf("lab") !== -1 || d.indexOf("uji") !== -1 || d.indexOf("atk") !== -1) return "Perlengkapan & Bahan";
+  if (d.indexOf("soklin") !== -1 || d.indexOf("sabun") !== -1 || d.indexOf("bersih") !== -1 || d.indexOf("pipa") !== -1 || d.indexOf("toren") !== -1) return "Kebersihan & Gedung";
+  if (d.indexOf("honor") !== -1 || d.indexOf("gaji") !== -1 || d.indexOf("insentif") !== -1 || d.indexOf("upah") !== -1) return "Honor & SDM";
+  if (d.indexOf("snack") !== -1 || d.indexOf("minum") !== -1 || d.indexOf("makan") !== -1 || d.indexOf("konsumsi") !== -1) return "Konsumsi & Kegiatan";
+  if (d.indexOf("kajian") !== -1 || d.indexOf("ustadz") !== -1 || d.indexOf("dakwah") !== -1) return "Kajian & Dakwah";
+  if (d.indexOf("fakir") !== -1 || d.indexOf("miskin") !== -1 || d.indexOf("santunan") !== -1) return "Santunan Fakir Miskin";
+  if (d.indexOf("beasiswa") !== -1 || d.indexOf("mahasiswa") !== -1) return "Beasiswa Mahasiswa Binaan";
+  return "Lainnya";
 }
 
 function parseWaReport() {

@@ -29,6 +29,21 @@ var DEFAULT_UNITS = [
   "Beasiswa Mahasiswa"
 ];
 
+var DEFAULT_CATEGORIES = [
+  "BBM & Transport",
+  "Perawatan Kendaraan",
+  "Listrik",
+  "Air / PDAM",
+  "Perlengkapan & Bahan",
+  "Kebersihan & Gedung",
+  "Honor & SDM",
+  "Konsumsi & Kegiatan",
+  "Kajian & Dakwah",
+  "Santunan Fakir Miskin",
+  "Beasiswa Mahasiswa Binaan",
+  "Lainnya"
+];
+
 function jsonResponse(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
@@ -169,6 +184,25 @@ function rebuildRekapSheet(ss) {
   sRekap.getRange(totalUnitRow, 3).setFormula("=SUM(C" + (unitHdrRow + 1) + ":C" + (totalUnitRow - 1) + ")").setFontWeight("bold");
   sRekap.getRange(totalUnitRow, 4).setFormula("=SUM(D" + (unitHdrRow + 1) + ":D" + (totalUnitRow - 1) + ")").setFontWeight("bold");
   sRekap.getRange(unitHdrRow + 1, 2, DEFAULT_UNITS.length + 1, 3).setNumberFormat("#,##0");
+
+  // Rekap Pengeluaran per Kategori Baku
+  var catStart = totalUnitRow + 3;
+  sRekap.getRange(catStart, 1).setValue("REKAP PENGELUARAN PER KATEGORI (DISETUJUI)");
+  sRekap.getRange(catStart, 1).setFontWeight("bold").setFontSize(12);
+  var catHdrRow = catStart + 2;
+  sRekap.getRange(catHdrRow, 1, 1, 2).setValues([["Kategori Biaya", "Total Pengeluaran"]]);
+  formatHeaderRow(sRekap, catHdrRow, 2);
+
+  for (var c = 0; c < DEFAULT_CATEGORIES.length; c++) {
+    var cr = catHdrRow + 1 + c;
+    sRekap.getRange(cr, 1).setValue(DEFAULT_CATEGORIES[c]);
+    sRekap.getRange(cr, 2).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$F:$F, A' + cr + ', Transaksi!$D:$D, "Pengeluaran", Transaksi!$M:$M, "Disetujui")');
+  }
+  var totalCatRow = catHdrRow + 1 + DEFAULT_CATEGORIES.length;
+  sRekap.getRange(totalCatRow, 1).setValue("TOTAL PENGELUARAN TERKATEGORI").setFontWeight("bold");
+  sRekap.getRange(totalCatRow, 2).setFormula("=SUM(B" + (catHdrRow + 1) + ":B" + (totalCatRow - 1) + ")").setFontWeight("bold");
+  sRekap.getRange(catHdrRow + 1, 2, DEFAULT_CATEGORIES.length + 1, 1).setNumberFormat("#,##0");
+
   sRekap.autoResizeColumns(1, 6);
 }
 

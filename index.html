@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202l">
+  <link rel="stylesheet" href="style.css?v=20261202m">
 </head>
 <body>
 
@@ -177,14 +177,15 @@
           <div id="depotPaneKeluar" class="hidden">
             <div class="pos-chip-row" id="depotExpenseChips" style="margin-bottom:10px;">
               <button type="button" class="pos-chip active" onclick="pickDepotExpenseCat(this, 'BBM & Transport', 'Beli bensin pickup', false)">Bensin Pickup</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan Galon', 'Beli segel / tutup galon', false)">Segel &amp; Tutup</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Listrik & Air', 'Beli token listrik', false)">Token Listrik</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Listrik & Air', 'Bayar Air PAM', false)">Air PAM</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Uji Lab & Kualitas', 'Uji lab air baku', false)">Uji Lab</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kajian / Dakwah', 'Kajian malem Senin', false)">Kajian</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kebersihan & Perawatan', 'Beli perlengkapan kebersihan', false)">Kebersihan</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Konsumsi & Perawatan', 'Konsumsi / snack operasional', false)">Konsumsi</button>
-              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Operasional Unit', '', true)">Lainnya</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perawatan Kendaraan', 'Servis / ganti oli pickup', false)">Perawatan Mobil</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan & Bahan', 'Beli segel / tutup galon', false)">Segel &amp; Tutup</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Listrik', 'Beli token listrik', false)">Token Listrik</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Air / PDAM', 'Bayar Air PAM', false)">Air PAM</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan & Bahan', 'Uji lab air baku', false)">Uji Lab</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kajian & Dakwah', 'Kajian malem Senin', false)">Kajian</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kebersihan & Gedung', 'Beli perlengkapan kebersihan', false)">Kebersihan</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Konsumsi & Kegiatan', 'Konsumsi / snack operasional', false)">Konsumsi</button>
+              <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Lainnya', '', true)">Lainnya</button>
             </div>
 
             <form id="depotExpenseForm" onsubmit="submitDepotExpense(event)">
@@ -204,7 +205,7 @@
 
               <div class="form-group hidden" id="wrapDepotExpKategori" style="margin-bottom:8px;">
                 <label for="depotExpKategori">Kategori</label>
-                <input type="text" id="depotExpKategori" value="BBM & Transport" required>
+                <select id="depotExpKategori" required></select>
               </div>
 
               <div class="form-group" style="margin-bottom:8px;">
@@ -290,12 +291,30 @@
         <div class="card no-print">
           <div class="filter-bar">
             <div>
-              <label style="font-size:12px; font-weight:600; color:var(--muted);">Filter Bulan Rekap</label>
-              <input type="month" id="filterMonthRingkasan" onchange="renderRingkasan()">
+              <label style="font-size:12px; font-weight:600; color:var(--muted);">Tahun</label>
+              <select id="filterYearRingkasan" onchange="renderRingkasan()"></select>
+            </div>
+            <div>
+              <label style="font-size:12px; font-weight:600; color:var(--muted);">Bulan</label>
+              <select id="filterMonthRingkasan" onchange="renderRingkasan()">
+                <option value="">Semua Bulan (Tahunan)</option>
+                <option value="01">Januari</option>
+                <option value="02">Februari</option>
+                <option value="03">Maret</option>
+                <option value="04">April</option>
+                <option value="05">Mei</option>
+                <option value="06">Juni</option>
+                <option value="07">Juli</option>
+                <option value="08">Agustus</option>
+                <option value="09">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12">Desember</option>
+              </select>
             </div>
             <div style="display:flex; align-items:flex-end; gap:8px;">
-              <button class="btn btn-outline btn-sm" onclick="setRingkasanSemuaBulan()">Semua Bulan</button>
-              <button class="btn btn-dark btn-sm" onclick="window.print()"><i class="fa-solid fa-print"></i> Cetak Laporan</button>
+              <button class="btn btn-outline btn-sm" onclick="setRingkasanSemuaBulan()">Rekap Tahunan</button>
+              <button class="btn btn-dark btn-sm" onclick="window.print()"><i class="fa-solid fa-print"></i> Cetak</button>
             </div>
           </div>
         </div>
@@ -338,6 +357,24 @@
             </table>
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Rekap per Kategori (Pos Biaya &amp; Masuk)</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="mobile-cards">
+              <thead>
+                <tr>
+                  <th>Kategori</th>
+                  <th class="num-col">Pemasukan</th>
+                  <th class="num-col">Pengeluaran</th>
+                </tr>
+              </thead>
+              <tbody id="categoryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 2: INPUT TRANSAKSI -->
@@ -373,20 +410,7 @@
 
               <div class="form-group">
                 <label for="trxKategori">Kategori / Pos</label>
-                <input type="text" id="trxKategori" list="kategoriSuggestions" placeholder="misal: Donasi / BBM / Honor / SPP" required>
-                <datalist id="kategoriSuggestions">
-                  <option value="Donasi / Infaq">
-                  <option value="Setoran PDAM Masjid">
-                  <option value="Penjualan Depot Air">
-                  <option value="SPP / Infaq PAUD">
-                  <option value="SPP / Infaq TPQ">
-                  <option value="Operasional Ambulance (BBM/Servis)">
-                  <option value="Santunan Fakir Miskin">
-                  <option value="Beasiswa Mahasiswa Binaan">
-                  <option value="Honor Guru / Pegawai">
-                  <option value="Listrik / Air / Pemeliharaan">
-                  <option value="Setoran Tunai ke Rekening">
-                </datalist>
+                <select id="trxKategori" required></select>
               </div>
 
               <div class="form-group">
@@ -726,7 +750,7 @@
   <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261202l"></script>
-  <script src="app.js?v=20261202l"></script>
+  <script src="config.js?v=20261202m"></script>
+  <script src="app.js?v=20261202m"></script>
 </body>
 </html>
