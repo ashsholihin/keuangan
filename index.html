@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202r">
+  <link rel="stylesheet" href="style.css?v=20261202s">
 </head>
 <body>
 
@@ -98,9 +98,6 @@
         <button class="tab-btn depot-only hidden" data-tab="tabDepotKeluar" onclick="switchTab('tabDepotKeluar', this)">
           <i class="fa-solid fa-receipt"></i> Keluar
         </button>
-        <button class="tab-btn depot-only hidden" data-tab="tabDepotSetor" onclick="switchTab('tabDepotSetor', this)">
-          <i class="fa-solid fa-building-columns"></i> Setor
-        </button>
         <button class="tab-btn depot-only hidden" data-tab="tabDepotWa" onclick="switchTab('tabDepotWa', this)">
           <i class="fa-brands fa-whatsapp"></i> WA
         </button>
@@ -116,6 +113,9 @@
         <button class="tab-btn" data-tab="tabRiwayat" onclick="switchTab('tabRiwayat', this)">
           <i class="fa-solid fa-file-invoice"></i> Laporan
           <span id="pendingCountBadge" class="badge badge-pending hidden">0</span>
+        </button>
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotSetor" onclick="switchTab('tabDepotSetor', this)">
+          <i class="fa-solid fa-building-columns"></i> Setor
         </button>
         <button class="tab-btn bendahara-only hidden" data-tab="tabPenerima" onclick="switchTab('tabPenerima', this)">
           <i class="fa-solid fa-hand-holding-heart"></i> Bantuan
@@ -765,7 +765,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261202r"></script>
-  <script src="app.js?v=20261202r"></script>
+  <script src="config.js?v=20261202s"></script>
+  <script src="app.js?v=20261202s"></script>
 </body>
 </html>
