@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202j">
+  <link rel="stylesheet" href="style.css?v=20261202k">
 </head>
 <body>
 
@@ -110,15 +110,15 @@
 
       <!-- TAB 0: KASIR DEPOT AIR (ASH SHALIHIN WATER) -->
       <section id="tabKasirDepot" class="tab-panel hidden">
-        <div class="stats-grid" id="depotSummaryCards"></div>
+        <div class="depot-mini-stats" id="depotSummaryCards"></div>
 
-        <div class="card">
+        <div class="card" style="padding:12px;">
           <div class="pos-mode-switch">
             <button type="button" class="pos-mode-btn active" id="posModeJual" onclick="setDepotMode('jual')">
               <i class="fa-solid fa-droplet"></i> Jualan
             </button>
             <button type="button" class="pos-mode-btn" id="posModeKeluar" onclick="setDepotMode('keluar')">
-              <i class="fa-solid fa-receipt"></i> Pengeluaran
+              <i class="fa-solid fa-receipt"></i> Keluar
             </button>
             <button type="button" class="pos-mode-btn" id="posModeSetor" onclick="setDepotMode('setor')">
               <i class="fa-solid fa-share-from-square"></i> Setor &amp; WA
@@ -130,40 +130,46 @@
             <div class="pos-grid" id="depotProductGrid"></div>
 
             <div class="pos-cart">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong><i class="fa-solid fa-basket-shopping"></i> Keranjang Kasir</strong>
-                <button type="button" class="btn btn-outline btn-sm" onclick="clearDepotCart()">Kosongkan</button>
-              </div>
-              <div id="depotCartList" style="font-size:13.5px; color:var(--muted);">
-                Ketuk produk air di atas untuk mulai mencatat penjualan.
-              </div>
-
-              <div class="form-grid" style="margin-top:12px;">
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="depotTip">Uang Lebih / Tip (Rp) — Opsional</label>
-                  <input type="number" id="depotTip" inputmode="numeric" min="0" value="0" oninput="renderDepotCart()">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="depotPayMethod">Pembayaran Masuk ke</label>
-                  <select id="depotPayMethod">
-                    <option value="Kas Tunai Depot">Tunai (Kas Depot)</option>
-                    <option value="Rekening Yayasan">Transfer (Rekening Yayasan)</option>
-                  </select>
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="depotBuyer">Nama Pembeli / Agen (Opsional)</label>
-                  <input type="text" id="depotBuyer" placeholder="misal: Agen Pak Budi / Warga">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+                <strong style="font-size:13px;"><i class="fa-solid fa-basket-shopping"></i> Keranjang</strong>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="toggleDepotExtra()">+ Tip / Transfer</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="clearDepotCart()">Reset</button>
                 </div>
               </div>
-
-              <div style="display:flex; justify-content:space-between; align-items:center; margin:14px 0 10px; font-size:16px;">
-                <span>Total Bayar:</span>
-                <strong id="depotTotalText" class="text-green" style="font-size:20px;">Rp 0</strong>
+              <div id="depotCartList" style="font-size:13px; color:var(--muted);">
+                Ketuk produk air di atas untuk mencatat.
               </div>
 
-              <button type="button" class="btn btn-primary btn-block" id="btnDepotSaveSale" onclick="submitDepotSale()">
-                <i class="fa-solid fa-check-circle"></i> Simpan Penjualan
-              </button>
+              <div id="depotExtraWrap" class="hidden" style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border);">
+                <div class="form-grid" style="gap:8px;">
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label for="depotTip">Tip / Uang Lebih (Rp)</label>
+                    <input type="number" id="depotTip" inputmode="numeric" min="0" value="0" oninput="renderDepotCart()">
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label for="depotPayMethod">Masuk ke</label>
+                    <select id="depotPayMethod">
+                      <option value="Kas Tunai Depot">Tunai (Kas Depot)</option>
+                      <option value="Rekening Yayasan">Transfer (Rekening)</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label for="depotBuyer">Nama Pembeli (Opsional)</label>
+                    <input type="text" id="depotBuyer" placeholder="misal: Agen Pak Budi">
+                  </div>
+                </div>
+              </div>
+
+              <div class="pos-checkout-bar">
+                <div>
+                  <div style="font-size:11px; color:var(--muted);">Total Bayar</div>
+                  <strong id="depotTotalText" class="text-green" style="font-size:18px;">Rp 0</strong>
+                </div>
+                <button type="button" class="btn btn-primary" id="btnDepotSaveSale" onclick="submitDepotSale()">
+                  <i class="fa-solid fa-check-circle"></i> Simpan
+                </button>
+              </div>
             </div>
           </div>
 
@@ -695,7 +701,7 @@
   <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261202j"></script>
-  <script src="app.js?v=20261202j"></script>
+  <script src="config.js?v=20261202k"></script>
+  <script src="app.js?v=20261202k"></script>
 </body>
 </html>

@@ -1350,20 +1350,17 @@ function renderDepotSection() {
   });
 
   document.getElementById("depotSummaryCards").innerHTML =
-    '<div class="stat-card">' +
-      '<div class="stat-label">Masuk Hari Ini</div>' +
-      '<div class="stat-value text-green">' + formatRp(masukToday) + "</div>" +
-      '<div class="stat-sub">' + (pendingToday ? pendingToday + " belum verifikasi" : "Hari " + today) + "</div>" +
+    '<div class="depot-mini-card">' +
+      '<div class="depot-mini-label">Masuk Hari Ini</div>' +
+      '<div class="depot-mini-val text-green">' + formatRp(masukToday) + "</div>" +
     "</div>" +
-    '<div class="stat-card">' +
-      '<div class="stat-label">Keluar Hari Ini</div>' +
-      '<div class="stat-value text-red">' + formatRp(keluarToday) + "</div>" +
-      '<div class="stat-sub">Belanja operasional</div>' +
+    '<div class="depot-mini-card">' +
+      '<div class="depot-mini-label">Keluar Hari Ini</div>' +
+      '<div class="depot-mini-val text-red">' + formatRp(keluarToday) + "</div>" +
     "</div>" +
-    '<div class="stat-card">' +
-      '<div class="stat-label">Kas Tunai Depot</div>' +
-      '<div class="stat-value text-blue">' + formatRp(saldoKasLaci) + "</div>" +
-      '<div class="stat-sub">Sah: ' + formatRp(saldoKasResmi) + "</div>" +
+    '<div class="depot-mini-card">' +
+      '<div class="depot-mini-label">Kas Laci</div>' +
+      '<div class="depot-mini-val text-blue">' + formatRp(saldoKasLaci) + "</div>" +
     "</div>";
 
   var setorInput = document.getElementById("depotSetorNominal");
@@ -1375,6 +1372,10 @@ function renderDepotSection() {
   renderDepotCart();
 }
 
+function toggleDepotExtra() {
+  document.getElementById("depotExtraWrap").classList.toggle("hidden");
+}
+
 function renderDepotProducts() {
   var html = "";
   DEPOT_PRODUCTS.forEach(function(p) {
@@ -1382,8 +1383,7 @@ function renderDepotProducts() {
     html +=
       '<button type="button" class="pos-item' + (qty > 0 ? " has-qty" : "") + '" onclick="addDepotItem(\'' + p.id + '\')">' +
         (qty > 0 ? '<span class="pos-item-badge">' + qty + "x</span>" : "") +
-        '<div class="pos-item-icon"><i class="fa-solid ' + p.icon + '"></i></div>' +
-        '<div class="pos-item-name">' + escapeHtml(p.name) + "</div>" +
+        '<div class="pos-item-name"><i class="fa-solid ' + p.icon + '"></i><span>' + escapeHtml(p.name) + "</span></div>" +
         '<div class="pos-item-price">' + (p.price === 0 ? "Rp 0 (Gratis)" : formatRp(p.price)) + "</div>" +
       "</button>";
   });
@@ -1411,9 +1411,19 @@ function changeDepotQty(prodId, delta) {
   renderDepotCart();
 }
 
-function updateDepotItemPrice(prodId, newPrice) {
-  if (!state.depotCart[prodId]) return;
-  state.depotCart[prodId].price = Math.max(0, Number(newPrice || 0));
+function setDepotQty(prodId, val) {
+  var n = Math.floor(Number(val || 0));
+  if (n <= 0) {
+    delete state.depotCart[prodId];
+  } else {
+    if (!state.depotCart[prodId]) {
+      var prod = DEPOT_PRODUCTS.find(function(p) { return p.id === prodId; });
+      state.depotCart[prodId] = { qty: n, price: prod ? prod.price : 0 };
+    } else {
+      state.depotCart[prodId].qty = n;
+    }
+  }
+  renderDepotProducts();
   renderDepotCart();
 }
 
@@ -1421,6 +1431,8 @@ function clearDepotCart() {
   state.depotCart = {};
   document.getElementById("depotTip").value = 0;
   document.getElementById("depotBuyer").value = "";
+  document.getElementById("depotPayMethod").value = "Kas Tunai Depot";
+  document.getElementById("depotExtraWrap").classList.add("hidden");
   renderDepotProducts();
   renderDepotCart();
 }
@@ -1431,7 +1443,7 @@ function renderDepotCart() {
   var tip = Math.max(0, Number(document.getElementById("depotTip").value || 0));
 
   if (!keys.length) {
-    listEl.innerHTML = '<div style="color:var(--muted);">Ketuk produk air di atas untuk mulai mencatat penjualan.</div>';
+    listEl.innerHTML = '<div style="color:var(--muted);">Ketuk produk air di atas untuk mencatat.</div>';
     document.getElementById("depotTotalText").textContent = formatRp(tip);
     return;
   }
@@ -1447,12 +1459,12 @@ function renderDepotCart() {
     html +=
       '<div class="pos-cart-row">' +
         '<div>' +
-          '<strong>' + escapeHtml(prod.name) + "</strong>" +
-          '<div style="font-size:12px; color:var(--muted);">' + formatRp(item.price) + " &times; " + item.qty + " = <strong>" + formatRp(lineSum) + "</strong></div>" +
+          '<strong style="font-size:13px;">' + escapeHtml(prod.name) + "</strong>" +
+          '<div style="font-size:11.5px; color:var(--muted);">' + formatRp(lineSum) + "</div>" +
         "</div>" +
         '<div class="pos-qty-ctrl">' +
           '<button type="button" class="pos-qty-btn" onclick="changeDepotQty(\'' + k + '\', -1)">-</button>' +
-          '<span style="min-width:24px; text-align:center; font-weight:700;">' + item.qty + "</span>" +
+          '<input type="number" inputmode="numeric" min="0" class="pos-qty-input" value="' + item.qty + '" onchange="setDepotQty(\'' + k + '\', this.value)">' +
           '<button type="button" class="pos-qty-btn" onclick="changeDepotQty(\'' + k + '\', 1)">+</button>' +
         "</div>" +
       "</div>";

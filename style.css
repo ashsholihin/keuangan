@@ -384,26 +384,56 @@ th {
   box-shadow: 0 8px 20px rgba(0,0,0,0.2);
 }
 
-/* POS / Kasir Depot */
-.pos-mode-switch {
+/* POS / Kasir Depot (Compact No-Scroll) */
+.depot-mini-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
+}
+
+.depot-mini-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.depot-mini-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.depot-mini-val {
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pos-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
 .pos-mode-btn {
   border: 1px solid var(--border);
   background: #f8fafc;
-  padding: 10px 8px;
-  border-radius: 10px;
+  padding: 8px 6px;
+  border-radius: 8px;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   touch-action: manipulation;
 }
 
@@ -415,16 +445,22 @@ th {
 
 .pos-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media screen and (max-width: 600px) {
+  .pos-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .pos-item {
   border: 1.5px solid var(--border);
   background: #ffffff;
-  border-radius: 12px;
-  padding: 14px 12px;
+  border-radius: 10px;
+  padding: 10px;
   text-align: left;
   cursor: pointer;
   transition: transform 0.08s ease, border-color 0.15s ease;
@@ -441,20 +477,23 @@ th {
   background: #f0fdf4;
 }
 
-.pos-item-icon {
-  font-size: 20px;
-  margin-bottom: 6px;
-  color: var(--blue);
-}
-
 .pos-item-name {
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 26px;
+}
+
+.pos-item-name i {
+  color: var(--blue);
+  font-size: 13px;
 }
 
 .pos-item-price {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--accent);
   margin-top: 2px;
@@ -462,29 +501,29 @@ th {
 
 .pos-item-badge {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 7px;
+  right: 7px;
   background: var(--accent);
   color: #fff;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 1px 7px;
 }
 
 .pos-cart {
   background: #f8fafc;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 14px;
+  border-radius: 10px;
+  padding: 10px 12px;
 }
 
 .pos-cart-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 0;
+  gap: 8px;
+  padding: 6px 0;
   border-bottom: 1px dashed var(--border);
 }
 
@@ -495,19 +534,39 @@ th {
 .pos-qty-ctrl {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .pos-qty-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
   border: 1px solid var(--border);
   background: #fff;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 15px;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.pos-qty-input {
+  width: 44px;
+  min-height: 30px !important;
+  height: 30px;
+  padding: 2px 4px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px !important;
+}
+
+.pos-checkout-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .pos-chip-row {
