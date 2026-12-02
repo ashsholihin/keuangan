@@ -468,30 +468,42 @@ function setRingkasanSemuaBulan() {
 
 function renderRingkasan() {
   var month = document.getElementById("filterMonthRingkasan").value;
-  var approvedAll = state.transaksi.filter(function(t) { return t.status === "Disetujui"; });
-  var approvedPeriod = approvedAll.filter(function(t) {
+  var activeAll = state.transaksi.filter(function(t) { return t.status !== "Ditolak"; });
+  var activePeriod = activeAll.filter(function(t) {
     return !month || String(t.tanggal).slice(0, 7) === month;
   });
 
-  // Hitung saldo tiap dompet (kumulatif semua waktu)
+  // Hitung saldo tiap dompet (kumulatif semua waktu, termasuk Pending; Sah = Disetujui)
   var totalSaldoSemua = 0;
   var walletRowsHtml = "";
   state.dompet.forEach(function(d) {
     var awal = Number(d.saldo_awal || 0);
     var masuk = 0;
     var keluar = 0;
-    approvedAll.forEach(function(t) {
-      if (t.dompet_tujuan === d.nama_dompet) masuk += Number(t.nominal || 0);
-      if (t.dompet_sumber === d.nama_dompet) keluar += Number(t.nominal || 0);
+    var sahMasuk = 0;
+    var sahKeluar = 0;
+    activeAll.forEach(function(t) {
+      var nom = Number(t.nominal || 0);
+      if (t.dompet_tujuan === d.nama_dompet) {
+        masuk += nom;
+        if (t.status === "Disetujui") sahMasuk += nom;
+      }
+      if (t.dompet_sumber === d.nama_dompet) {
+        keluar += nom;
+        if (t.status === "Disetujui") sahKeluar += nom;
+      }
     });
     var akhir = awal + masuk - keluar;
+    var saldoSah = awal + sahMasuk - sahKeluar;
     totalSaldoSemua += akhir;
 
     walletRowsHtml +=
       "<tr>" +
         '<td data-label="Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
         '<td data-label="Unit">' + escapeHtml(d.unit_terkait) + "</td>" +
-        '<td data-label="Saldo" class="num-col"><strong>' + formatRp(akhir) + "</strong></td>" +
+        '<td data-label="Saldo" class="num-col"><strong>' + formatRp(akhir) + "</strong>" +
+          (saldoSah !== akhir ? '<div style="font-size:11px; color:var(--muted);">Sah: ' + formatRp(saldoSah) + "</div>" : "") +
+        "</td>" +
       "</tr>";
   });
   document.getElementById("walletTableBody").innerHTML = walletRowsHtml || '<tr><td colspan="3">Belum ada data dompet.</td></tr>';
@@ -503,7 +515,7 @@ function renderRingkasan() {
   var unitList = state.user.role === "bendahara" ? state.units : [state.user.unit];
   unitList.forEach(function(u) { unitMap[u] = { masuk: 0, keluar: 0 }; });
 
-  approvedPeriod.forEach(function(t) {
+  activePeriod.forEach(function(t) {
     var nom = Number(t.nominal || 0);
     if (!unitMap[t.unit]) unitMap[t.unit] = { masuk: 0, keluar: 0 };
     if (t.jenis === "Pemasukan") {
