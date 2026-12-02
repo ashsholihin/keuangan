@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202f">
+  <link rel="stylesheet" href="style.css?v=20261202g">
 </head>
 <body>
 
@@ -583,13 +583,39 @@
       <section id="tabPengaturan" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">Saldo Awal Dompet / Kas</h2>
+            <h2 class="card-title">Rekening &amp; Dompet Kas</h2>
           </div>
+
+          <form id="dompetForm" class="form-grid" style="margin-bottom:14px;">
+            <div class="form-group">
+              <label for="domNama">Nama Rekening / Kas Baru</label>
+              <input type="text" id="domNama" required placeholder="misal: Rekening Kesehatan / Rekening PAUD">
+            </div>
+            <div class="form-group">
+              <label for="domUnit">Unit Terkait</label>
+              <select id="domUnit">
+                <option value="Pusat">Pusat (Umum)</option>
+                <option value="Ambulance">Ambulance / Kesehatan</option>
+                <option value="PAUD">PAUD</option>
+                <option value="TPQ">TPQ</option>
+                <option value="Depot Air">Depot Air</option>
+                <option value="PDAM Masjid">PDAM Masjid</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="domSaldoAwal">Saldo Awal (Rp)</label>
+              <input type="number" id="domSaldoAwal" inputmode="numeric" value="0">
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+              <button type="submit" class="btn btn-primary btn-block">Tambah Rekening / Kas</button>
+            </div>
+          </form>
+
           <div class="table-wrap">
             <table class="mobile-cards">
               <thead>
                 <tr>
-                  <th>Nama Dompet</th>
+                  <th>Nama Dompet / Rekening</th>
                   <th>Unit Terkait</th>
                   <th>Saldo Awal (Rp)</th>
                   <th>Simpan</th>
@@ -661,7 +687,7 @@
   <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261202f"></script>
-  <script src="app.js?v=20261202f"></script>
+  <script src="config.js?v=20261202g"></script>
+  <script src="app.js?v=20261202g"></script>
 </body>
 </html>

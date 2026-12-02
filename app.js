@@ -136,6 +136,7 @@ document.addEventListener("DOMContentLoaded", function() {
   document.getElementById("trxForm").addEventListener("submit", handleAddTransaksi);
   document.getElementById("penerimaForm").addEventListener("submit", handleAddPenerima);
   document.getElementById("userForm").addEventListener("submit", handleAddUser);
+  document.getElementById("dompetForm").addEventListener("submit", handleAddDompet);
 });
 
 async function handleLogin(e) {
@@ -333,10 +334,28 @@ function setJenis(jenis) {
   onUnitOrJenisChange();
 }
 
+function pickDefaultWalletForUnit(unit) {
+  var rekUnit = state.dompet.find(function(d) {
+    return d.unit_terkait === unit && String(d.nama_dompet).toLowerCase().indexOf("rekening") !== -1;
+  });
+  if (rekUnit) return rekUnit.nama_dompet;
+  return "Rekening Yayasan";
+}
+
 function onUnitOrJenisChange() {
   var unit = document.getElementById("trxUnit").value;
   var wrapPen = document.getElementById("wrapPenerima");
   var selPen = document.getElementById("trxPenerimaSelect");
+  var isBendahara = state.user && state.user.role === "bendahara";
+
+  if (isBendahara) {
+    var defWallet = pickDefaultWalletForUnit(unit);
+    if (state.currentJenis === "Pemasukan") {
+      document.getElementById("trxDompetTujuan").value = defWallet;
+    } else if (state.currentJenis === "Pengeluaran") {
+      document.getElementById("trxDompetSumber").value = defWallet;
+    }
+  }
 
   if (
     state.user &&
@@ -776,6 +795,24 @@ async function handleAddUser(e) {
     document.getElementById("userForm").reset();
     toggleUsrUnit();
     showToast("Akun PJ berhasil dibuat.");
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function handleAddDompet(e) {
+  e.preventDefault();
+  try {
+    await apiCall("saveDompet", {
+      payload: {
+        nama_dompet: document.getElementById("domNama").value.trim(),
+        unit_terkait: document.getElementById("domUnit").value,
+        saldo_awal: Number(document.getElementById("domSaldoAwal").value || 0)
+      }
+    });
+    document.getElementById("dompetForm").reset();
+    showToast("Rekening / Dompet baru berhasil ditambahkan.");
     await loadDashboard();
   } catch (err) {
     showToast(err.message);

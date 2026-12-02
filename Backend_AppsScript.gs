@@ -62,11 +62,12 @@ function setupSpreadsheet() {
     sDompet = ss.insertSheet(SHEET_DOMPET);
     sDompet.appendRow(["id", "nama_dompet", "unit_terkait", "saldo_awal"]);
     sDompet.appendRow(["DOM-01", "Rekening Yayasan", "Pusat", 0]);
-    sDompet.appendRow(["DOM-02", "Kas Tunai PAUD", "PAUD", 0]);
-    sDompet.appendRow(["DOM-03", "Kas Tunai TPQ", "TPQ", 0]);
-    sDompet.appendRow(["DOM-04", "Kas Tunai Depot", "Depot Air", 0]);
-    sDompet.appendRow(["DOM-05", "Kas Tunai PDAM", "PDAM Masjid", 0]);
-    sDompet.appendRow(["DOM-06", "Kas Tunai Ambulance", "Ambulance", 0]);
+    sDompet.appendRow(["DOM-02", "Rekening Kesehatan", "Ambulance", 0]);
+    sDompet.appendRow(["DOM-03", "Kas Tunai PAUD", "PAUD", 0]);
+    sDompet.appendRow(["DOM-04", "Kas Tunai TPQ", "TPQ", 0]);
+    sDompet.appendRow(["DOM-05", "Kas Tunai Depot", "Depot Air", 0]);
+    sDompet.appendRow(["DOM-06", "Kas Tunai PDAM", "PDAM Masjid", 0]);
+    sDompet.appendRow(["DOM-07", "Kas Tunai Ambulance", "Ambulance", 0]);
     formatHeader(sDompet, 4);
   }
 
@@ -104,59 +105,71 @@ function setupSpreadsheet() {
     formatHeader(sPen, 6);
   }
 
-  // 5. Sheet Rekap_Otomatis (menggunakan rumus Google Sheets langsung)
-  var sRekap = ss.getSheetByName(SHEET_REKAP);
-  if (!sRekap) {
-    sRekap = ss.insertSheet(SHEET_REKAP);
-    sRekap.getRange("A1").setValue("REKAP SALDO DOMPET / KAS (TRANSAKSI DISETUJUI)");
-    sRekap.getRange("A1").setFontWeight("bold").setFontSize(12);
-    sRekap.getRange("A3:F3").setValues([[
-      "Nama Dompet", "Unit Terkait", "Saldo Awal", "Total Masuk", "Total Keluar", "Saldo Akhir"
-    ]]);
-    formatHeaderRow(sRekap, 3, 6);
-
-    for (var i = 0; i < 6; i++) {
-      var r = 4 + i;
-      var domRow = 2 + i;
-      sRekap.getRange(r, 1).setFormula("=Dompet!B" + domRow);
-      sRekap.getRange(r, 2).setFormula("=Dompet!C" + domRow);
-      sRekap.getRange(r, 3).setFormula("=Dompet!D" + domRow);
-      sRekap.getRange(r, 4).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$H:$H, A' + r + ', Transaksi!$M:$M, "Disetujui")');
-      sRekap.getRange(r, 5).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$G:$G, A' + r + ', Transaksi!$M:$M, "Disetujui")');
-      sRekap.getRange(r, 6).setFormula("=C" + r + "+D" + r + "-E" + r);
-    }
-    sRekap.getRange("A10").setValue("TOTAL SALDO YAYASAN").setFontWeight("bold");
-    sRekap.getRange("F10").setFormula("=SUM(F4:F9)").setFontWeight("bold");
-    sRekap.getRange("C4:F10").setNumberFormat("#,##0");
-
-    // Rekap per Unit / Program
-    sRekap.getRange("A13").setValue("REKAP ARUS KAS PER UNIT / PROGRAM (NON-MUTASI, DISETUJUI)");
-    sRekap.getRange("A13").setFontWeight("bold").setFontSize(12);
-    sRekap.getRange("A15:D15").setValues([[
-      "Unit / Program", "Pemasukan", "Pengeluaran", "Selisih (Netto)"
-    ]]);
-    formatHeaderRow(sRekap, 15, 4);
-
-    for (var u = 0; u < DEFAULT_UNITS.length; u++) {
-      var ur = 16 + u;
-      sRekap.getRange(ur, 1).setValue(DEFAULT_UNITS[u]);
-      sRekap.getRange(ur, 2).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$E:$E, A' + ur + ', Transaksi!$D:$D, "Pemasukan", Transaksi!$M:$M, "Disetujui")');
-      sRekap.getRange(ur, 3).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$E:$E, A' + ur + ', Transaksi!$D:$D, "Pengeluaran", Transaksi!$M:$M, "Disetujui")');
-      sRekap.getRange(ur, 4).setFormula("=B" + ur + "-C" + ur);
-    }
-    var totalUnitRow = 16 + DEFAULT_UNITS.length;
-    sRekap.getRange(totalUnitRow, 1).setValue("TOTAL").setFontWeight("bold");
-    sRekap.getRange(totalUnitRow, 2).setFormula("=SUM(B16:B" + (totalUnitRow - 1) + ")").setFontWeight("bold");
-    sRekap.getRange(totalUnitRow, 3).setFormula("=SUM(C16:C" + (totalUnitRow - 1) + ")").setFontWeight("bold");
-    sRekap.getRange(totalUnitRow, 4).setFormula("=SUM(D16:D" + (totalUnitRow - 1) + ")").setFontWeight("bold");
-    sRekap.getRange("B16:D" + totalUnitRow).setNumberFormat("#,##0");
-    sRekap.autoResizeColumns(1, 6);
-  }
+  // 5. Sheet Rekap_Otomatis (dinamis mengikuti jumlah dompet)
+  rebuildRekapSheet(ss);
 
   // 6. Sheet/Tab terpisah untuk masing-masing Unit (sinkron otomatis dari tab Transaksi)
   for (var idx = 0; idx < DEFAULT_UNITS.length; idx++) {
     ensureUnitSheet(ss, DEFAULT_UNITS[idx], true);
   }
+}
+
+function rebuildRekapSheet(ss) {
+  var sDompet = ss.getSheetByName(SHEET_DOMPET);
+  var domCount = sDompet ? Math.max(sDompet.getLastRow() - 1, 1) : 6;
+  var sRekap = ss.getSheetByName(SHEET_REKAP);
+  if (!sRekap) {
+    sRekap = ss.insertSheet(SHEET_REKAP);
+  } else {
+    sRekap.clear();
+  }
+
+  sRekap.getRange("A1").setValue("REKAP SALDO DOMPET / KAS (TRANSAKSI DISETUJUI)");
+  sRekap.getRange("A1").setFontWeight("bold").setFontSize(12);
+  sRekap.getRange("A3:F3").setValues([[
+    "Nama Dompet", "Unit Terkait", "Saldo Awal", "Total Masuk", "Total Keluar", "Saldo Akhir"
+  ]]);
+  formatHeaderRow(sRekap, 3, 6);
+
+  for (var i = 0; i < domCount; i++) {
+    var r = 4 + i;
+    var domRow = 2 + i;
+    sRekap.getRange(r, 1).setFormula("=Dompet!B" + domRow);
+    sRekap.getRange(r, 2).setFormula("=Dompet!C" + domRow);
+    sRekap.getRange(r, 3).setFormula("=Dompet!D" + domRow);
+    sRekap.getRange(r, 4).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$H:$H, A' + r + ', Transaksi!$M:$M, "Disetujui")');
+    sRekap.getRange(r, 5).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$G:$G, A' + r + ', Transaksi!$M:$M, "Disetujui")');
+    sRekap.getRange(r, 6).setFormula("=C" + r + "+D" + r + "-E" + r);
+  }
+  var totalDomRow = 4 + domCount;
+  sRekap.getRange(totalDomRow, 1).setValue("TOTAL SALDO YAYASAN").setFontWeight("bold");
+  sRekap.getRange(totalDomRow, 6).setFormula("=SUM(F4:F" + (totalDomRow - 1) + ")").setFontWeight("bold");
+  sRekap.getRange(4, 3, domCount + 1, 4).setNumberFormat("#,##0");
+
+  // Rekap per Unit / Program
+  var unitStart = totalDomRow + 3;
+  sRekap.getRange(unitStart, 1).setValue("REKAP ARUS KAS PER UNIT / PROGRAM (NON-MUTASI, DISETUJUI)");
+  sRekap.getRange(unitStart, 1).setFontWeight("bold").setFontSize(12);
+  var unitHdrRow = unitStart + 2;
+  sRekap.getRange(unitHdrRow, 1, 1, 4).setValues([[
+    "Unit / Program", "Pemasukan", "Pengeluaran", "Selisih (Netto)"
+  ]]);
+  formatHeaderRow(sRekap, unitHdrRow, 4);
+
+  for (var u = 0; u < DEFAULT_UNITS.length; u++) {
+    var ur = unitHdrRow + 1 + u;
+    sRekap.getRange(ur, 1).setValue(DEFAULT_UNITS[u]);
+    sRekap.getRange(ur, 2).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$E:$E, A' + ur + ', Transaksi!$D:$D, "Pemasukan", Transaksi!$M:$M, "Disetujui")');
+    sRekap.getRange(ur, 3).setFormula('=SUMIFS(Transaksi!$I:$I, Transaksi!$E:$E, A' + ur + ', Transaksi!$D:$D, "Pengeluaran", Transaksi!$M:$M, "Disetujui")');
+    sRekap.getRange(ur, 4).setFormula("=B" + ur + "-C" + ur);
+  }
+  var totalUnitRow = unitHdrRow + 1 + DEFAULT_UNITS.length;
+  sRekap.getRange(totalUnitRow, 1).setValue("TOTAL").setFontWeight("bold");
+  sRekap.getRange(totalUnitRow, 2).setFormula("=SUM(B" + (unitHdrRow + 1) + ":B" + (totalUnitRow - 1) + ")").setFontWeight("bold");
+  sRekap.getRange(totalUnitRow, 3).setFormula("=SUM(C" + (unitHdrRow + 1) + ":C" + (totalUnitRow - 1) + ")").setFontWeight("bold");
+  sRekap.getRange(totalUnitRow, 4).setFormula("=SUM(D" + (unitHdrRow + 1) + ":D" + (totalUnitRow - 1) + ")").setFontWeight("bold");
+  sRekap.getRange(unitHdrRow + 1, 2, DEFAULT_UNITS.length + 1, 3).setNumberFormat("#,##0");
+  sRekap.autoResizeColumns(1, 6);
 }
 
 function ensureUnitSheet(ss, unitName, refreshLayout) {
@@ -593,6 +606,30 @@ function doPost(e) {
         }
       }
       return jsonResponse({ ok: false, error: "Dompet tidak ditemukan." });
+    }
+
+    if (action === "saveDompet") {
+      if (authUser.role !== "bendahara") {
+        return jsonResponse({ ok: false, error: "Hanya Bendahara Umum yang dapat menambah rekening/kas." });
+      }
+      var dom = body.payload || {};
+      var domNama = String(dom.nama_dompet || "").trim();
+      var domUnit = String(dom.unit_terkait || "Pusat").trim();
+      if (!domNama) {
+        return jsonResponse({ ok: false, error: "Nama rekening/dompet wajib diisi." });
+      }
+      var curDom = sheetToObjects(SHEET_DOMPET);
+      for (var c = 0; c < curDom.length; c++) {
+        if (String(curDom[c].nama_dompet).trim().toLowerCase() === domNama.toLowerCase()) {
+          return jsonResponse({ ok: false, error: "Nama rekening/dompet sudah ada." });
+        }
+      }
+      var ssDom = SpreadsheetApp.getActiveSpreadsheet();
+      var sDomAdd = ssDom.getSheetByName(SHEET_DOMPET);
+      var newDid = "DOM-" + Math.floor(10 + Math.random() * 90);
+      sDomAdd.appendRow([newDid, domNama, domUnit, Number(dom.saldo_awal || 0)]);
+      rebuildRekapSheet(ssDom);
+      return jsonResponse({ ok: true, id: newDid });
     }
 
     return jsonResponse({ ok: false, error: "Aksi tidak dikenali: " + action });
