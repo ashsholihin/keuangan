@@ -138,10 +138,86 @@ async function apiCall(action, extraBody) {
   return data;
 }
 
-// INIT
+// INIT & PWA MODE
+var deferredInstallPrompt = null;
+
+function getAppMode() {
+  return String(window.APP_MODE || "").trim().toLowerCase();
+}
+
+function getAuthStorageKey() {
+  return "yayasan_auth_" + (getAppMode() || "all");
+}
+
+function applyAppModeBranding() {
+  var mode = getAppMode();
+  var badge = document.getElementById("loginBadge");
+  var title = document.getElementById("loginTitle");
+  var sub = document.getElementById("loginSubtitle");
+  var appTitle = document.getElementById("appTitle");
+  var userInput = document.getElementById("loginUsername");
+
+  if (mode === "depot") {
+    if (badge) badge.innerHTML = '<i class="fa-solid fa-droplet"></i> Ash Shalihin Water';
+    if (title) title.textContent = "Kasir Depot Air";
+    if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab Depot Air Minum";
+    if (appTitle) appTitle.textContent = "Kasir Depot Air";
+    if (userInput) userInput.placeholder = "username: depot";
+  } else if (mode === "bendahara") {
+    if (badge) badge.innerHTML = '<i class="fa-solid fa-building-columns"></i> Bendahara Yayasan';
+    if (title) title.textContent = "Bendahara Umum";
+    if (sub) sub.textContent = "Aplikasi khusus Bendahara Umum Yayasan";
+    if (appTitle) appTitle.textContent = "Bendahara Yayasan";
+    if (userInput) userInput.placeholder = "username: bendahara";
+  } else if (mode === "ambulance") {
+    if (badge) badge.innerHTML = '<i class="fa-solid fa-truck-medical"></i> Layanan Kesehatan';
+    if (title) title.textContent = "Kas Ambulance";
+    if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab Ambulance";
+    if (appTitle) appTitle.textContent = "Kas Ambulance";
+    if (userInput) userInput.placeholder = "username: ambulance";
+  } else if (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN && appTitle) {
+    appTitle.textContent = window.YAYASAN_CONFIG.NAMA_YAYASAN;
+  }
+}
+
+function validateUserForAppMode(user) {
+  var mode = getAppMode();
+  if (mode === "depot" && user.unit !== "Depot Air") {
+    return "Aplikasi ini khusus akun PJ Depot Air.";
+  }
+  if (mode === "bendahara" && user.role !== "bendahara") {
+    return "Aplikasi ini khusus akun Bendahara Umum.";
+  }
+  if (mode === "ambulance" && user.unit !== "Ambulance") {
+    return "Aplikasi ini khusus akun PJ Ambulance.";
+  }
+  return "";
+}
+
+function installPwaApp() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(function() {
+    deferredInstallPrompt = null;
+    document.getElementById("btnInstallPwa").classList.add("hidden");
+    document.getElementById("btnInstallPwaTop").classList.add("hidden");
+  });
+}
+
+window.addEventListener("beforeinstallprompt", function(e) {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  var b1 = document.getElementById("btnInstallPwa");
+  var b2 = document.getElementById("btnInstallPwaTop");
+  if (b1) b1.classList.remove("hidden");
+  if (b2) b2.classList.remove("hidden");
+});
+
 document.addEventListener("DOMContentLoaded", function() {
-  if (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN) {
-    document.getElementById("appTitle").textContent = window.YAYASAN_CONFIG.NAMA_YAYASAN;
+  applyAppModeBranding();
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(function() {});
   }
 
   if (!getGasUrl()) {
@@ -152,15 +228,15 @@ document.addEventListener("DOMContentLoaded", function() {
   document.getElementById("filterMonthRingkasan").value = todayISO().slice(5, 7);
   document.getElementById("filterTrxMonth").value = currentMonthISO();
 
-  var savedAuth = localStorage.getItem("yayasan_auth") || sessionStorage.getItem("yayasan_auth");
+  var authKey = getAuthStorageKey();
+  var savedAuth = localStorage.getItem(authKey) || (!getAppMode() ? (localStorage.getItem("yayasan_auth") || sessionStorage.getItem("yayasan_auth")) : null);
   if (savedAuth && getGasUrl()) {
     try {
       state.auth = JSON.parse(savedAuth);
-      localStorage.setItem("yayasan_auth", savedAuth);
+      localStorage.setItem(authKey, savedAuth);
       loadDashboard();
     } catch (e) {
-      localStorage.removeItem("yayasan_auth");
-      sessionStorage.removeItem("yayasan_auth");
+      localStorage.removeItem(authKey);
       document.getElementById("loadingScreen").classList.add("hidden");
       document.getElementById("authScreen").classList.remove("hidden");
     }
@@ -190,8 +266,12 @@ async function handleLogin(e) {
   try {
     state.auth = null;
     var res = await apiCall("login", { username: username, pin: pin });
+    var modeErr = validateUserForAppMode(res.user);
+    if (modeErr) {
+      throw new Error(modeErr);
+    }
     state.auth = { username: username, pin: pin };
-    localStorage.setItem("yayasan_auth", JSON.stringify(state.auth));
+    localStorage.setItem(getAuthStorageKey(), JSON.stringify(state.auth));
     state.user = res.user;
     await loadDashboard();
   } catch (err) {
@@ -204,8 +284,11 @@ async function handleLogin(e) {
 }
 
 function logout() {
-  localStorage.removeItem("yayasan_auth");
-  sessionStorage.removeItem("yayasan_auth");
+  localStorage.removeItem(getAuthStorageKey());
+  if (!getAppMode()) {
+    localStorage.removeItem("yayasan_auth");
+    sessionStorage.removeItem("yayasan_auth");
+  }
   state.auth = null;
   state.user = null;
   state.initialTabSelected = false;
@@ -235,6 +318,13 @@ async function loadDashboard() {
     state.users = data.users || [];
     state.units = data.units || [];
 
+    var modeErrDash = validateUserForAppMode(data.user);
+    if (modeErrDash) {
+      logout();
+      showToast(modeErrDash);
+      return;
+    }
+
     document.getElementById("loadingScreen").classList.add("hidden");
     document.getElementById("authScreen").classList.add("hidden");
     document.getElementById("appScreen").classList.remove("hidden");
@@ -252,6 +342,10 @@ async function loadDashboard() {
     document.querySelectorAll(".non-depot-only").forEach(function(el) {
       el.classList.toggle("hidden", isDepot);
     });
+    if (getAppMode() === "ambulance") {
+      var importWaTab = document.querySelector('[data-tab="tabImportWa"]');
+      if (importWaTab) importWaTab.classList.add("hidden");
+    }
     document.getElementById("pjPendingHint").classList.toggle("hidden", isBendahara);
 
     populateSelects();
@@ -967,7 +1061,7 @@ async function saveUserPin(id, username) {
     await apiCall("updateUser", { id: id, pin: newPin });
     if (state.auth && String(state.auth.username).toLowerCase() === String(username).toLowerCase()) {
       state.auth.pin = newPin;
-      localStorage.setItem("yayasan_auth", JSON.stringify(state.auth));
+      localStorage.setItem(getAuthStorageKey(), JSON.stringify(state.auth));
     }
     inp.value = "";
     showToast("Password akun " + username + " berhasil diubah!");

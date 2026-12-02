@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#0f172a">
   <title>Sistem Keuangan Yayasan</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/yayasan-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202p">
+  <link rel="stylesheet" href="style.css?v=20261202q">
 </head>
 <body>
 
@@ -24,11 +25,11 @@
   <!-- LAYAR LOGIN -->
   <div id="authScreen" class="auth-screen hidden">
     <div class="auth-card">
-      <div class="brand-badge">
+      <div class="brand-badge" id="loginBadge">
         <i class="fa-solid fa-mosque"></i> Keuangan Terpadu Yayasan
       </div>
-      <h1>Masuk Aplikasi Kas</h1>
-      <p class="auth-subtitle">Untuk Bendahara Umum & PJ Unit (PAUD, TPQ, Depot, PDAM, Ambulance)</p>
+      <h1 id="loginTitle">Masuk Aplikasi Kas</h1>
+      <p class="auth-subtitle" id="loginSubtitle">Untuk Bendahara Umum & PJ Unit (PAUD, TPQ, Depot, PDAM, Ambulance)</p>
 
       <div id="configWarning" class="alert alert-warn hidden">
         <strong>URL Apps Script belum diisi!</strong><br>
@@ -55,6 +56,10 @@
         </button>
       </form>
 
+      <button type="button" id="btnInstallPwa" class="btn btn-outline btn-block hidden" style="margin-top:10px;" onclick="installPwaApp()">
+        <i class="fa-solid fa-download"></i> Install Aplikasi ke Layar HP
+      </button>
+
       <p style="margin-top:16px; font-size:12px; color:var(--muted); text-align:center;">
         Hubungi Bendahara Umum jika lupa username atau PIN/Password akun Anda.
       </p>
@@ -71,6 +76,9 @@
         </div>
         <div class="topbar-actions">
           <span class="user-pill" id="userBadge">-</span>
+          <button type="button" id="btnInstallPwaTop" class="btn btn-outline btn-sm hidden" onclick="installPwaApp()" title="Install Aplikasi">
+            <i class="fa-solid fa-download"></i> Install
+          </button>
           <button class="btn btn-outline btn-sm" onclick="refreshData()" title="Muat ulang data">
             <i class="fa-solid fa-rotate"></i> Refresh
           </button>
@@ -751,7 +759,8 @@
   <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261202p"></script>
-  <script src="app.js?v=20261202p"></script>
+  <script>window.APP_MODE = window.APP_MODE || "";</script>
+  <script src="config.js?v=20261202q"></script>
+  <script src="app.js?v=20261202q"></script>
 </body>
 </html>
