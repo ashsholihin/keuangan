@@ -226,15 +226,21 @@
             <div class="card" style="background:#f0fdf4; border-color:#bbf7d0; margin-bottom:0;">
               <h3 style="font-size:15px; margin-bottom:8px;"><i class="fa-brands fa-whatsapp text-green"></i> Buat Laporan Format WhatsApp</h3>
               <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">
-                Otomatis merangkum transaksi Depot bulan yang dipilih menjadi format laporan <em>Ash Shalihin Water</em> untuk dikirim ke grup WA.
+                Otomatis merangkum transaksi Depot menjadi format <em>Daily Report</em> atau <em>Monthly Report Ash Shalihin Water</em> untuk dikirim ke grup WA.
               </p>
               <div class="filter-bar" style="margin-bottom:10px;">
-                <input type="month" id="depotWaMonth">
-                <button type="button" class="btn btn-primary" onclick="generateDepotWaText()">
-                  <i class="fa-solid fa-file-lines"></i> Buat &amp; Salin Laporan WA
+                <input type="date" id="depotWaDate">
+                <button type="button" class="btn btn-primary" onclick="generateDepotDailyWaText()">
+                  <i class="fa-solid fa-calendar-day"></i> Salin Daily Report
                 </button>
               </div>
-              <textarea id="depotWaOutput" rows="8" class="hidden" readonly></textarea>
+              <div class="filter-bar" style="margin-bottom:10px;">
+                <input type="month" id="depotWaMonth">
+                <button type="button" class="btn btn-dark" onclick="generateDepotWaText()">
+                  <i class="fa-solid fa-file-lines"></i> Salin Monthly Report
+                </button>
+              </div>
+              <textarea id="depotWaOutput" rows="10" class="hidden" readonly></textarea>
             </div>
           </div>
         </div>

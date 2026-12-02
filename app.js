@@ -793,6 +793,17 @@ function detectReportEndDate(text) {
     november: 11, nov: 11, nopember: 11, nop: 11,
     desember: 12, des: 12, dec: 12
   };
+  // 1. Cek tanggal harian lengkap (misal "Minggu, 29 November 2026")
+  var dMatch = text.match(/(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)?[,\s]*(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})/i);
+  if (dMatch) {
+    var dNum = Number(dMatch[1]);
+    var dmNum = months[dMatch[2].toLowerCase()];
+    var dYr = Number(dMatch[3]);
+    if (dNum >= 1 && dNum <= 31 && dmNum && dYr) {
+      return dYr + "-" + String(dmNum).padStart(2, "0") + "-" + String(dNum).padStart(2, "0");
+    }
+  }
+  // 2. Cek bulan laporan bulanan (misal "Bulan: Oktober 2026")
   var m = text.match(/bulan\s*:\s*([a-zA-Z]+)\s+(\d{4})/i);
   if (m) {
     var mNum = months[m[1].toLowerCase()];
@@ -910,6 +921,97 @@ function parseWaReport() {
           });
         }
       }
+    }
+  }
+
+  // 3. Dukungan format Daily Report (Cash in 1 baris total + rincian Sales galon/jerigen)
+  var hasPemasukan = rows.some(function(r) { return r.jenis === "Pemasukan"; });
+  if (!hasPemasukan) {
+    var dailyCashInMatch = text.match(/cash\s*in\s*:\s*\*?\s*rp\.?\s*(\d[\d\.]*(?:,\d{1,2})?)/i);
+    var cashInTotal = dailyCashInMatch ? parseRupiahText(dailyCashInMatch[1]) : 0;
+
+    var agenQty = Number(((text.match(/air\s*mineral\s*agen\s*:\s*(\d[\d\.]*)\s*galon/i) || [])[1] || "0").replace(/\./g, ""));
+    var personalQty = Number(((text.match(/air\s*mineral\s*personal\s*:\s*(\d[\d\.]*)\s*galon/i) || [])[1] || "0").replace(/\./g, ""));
+    var jerigenQty = Number(((text.match(/air\s*masak\s*:\s*(\d[\d\.]*)\s*jerigen/i) || [])[1] || "0").replace(/\./g, ""));
+    var kecilQty = Number(((text.match(/galon\s*kecil\s*:\s*(\d[\d\.]*)\s*galon/i) || [])[1] || "0").replace(/\./g, ""));
+
+    if (cashInTotal > 0 || agenQty > 0 || personalQty > 0 || jerigenQty > 0 || kecilQty > 0) {
+      var agenAmt = agenQty * 6000;
+      var personalAmt = personalQty * 7000;
+      var kecilAmt = kecilQty * 5000;
+      var remaining = cashInTotal > 0 ? (cashInTotal - agenAmt - personalAmt - kecilAmt) : 0;
+      var jerigenAmt = 0;
+
+      if (jerigenQty > 0) {
+        jerigenAmt = remaining > 0 ? remaining : (Math.floor(jerigenQty / 3) * 10000 + (jerigenQty % 3) * 3000);
+        if (cashInTotal > 0) remaining -= jerigenAmt;
+      }
+
+      if (agenQty > 0 && agenAmt > 0) {
+        rows.push({
+          tanggal: reportEndDate,
+          jenis: "Pemasukan",
+          kategori: "Penjualan Galon Agen",
+          nominal: agenAmt,
+          keterangan: agenQty + " galon (Daily Report)"
+        });
+      }
+      if (personalQty > 0 && personalAmt > 0) {
+        rows.push({
+          tanggal: reportEndDate,
+          jenis: "Pemasukan",
+          kategori: "Penjualan Galon Personal",
+          nominal: personalAmt,
+          keterangan: personalQty + " galon (Daily Report)"
+        });
+      }
+      if (kecilQty > 0 && kecilAmt > 0) {
+        rows.push({
+          tanggal: reportEndDate,
+          jenis: "Pemasukan",
+          kategori: "Penjualan Galon Kecil",
+          nominal: kecilAmt,
+          keterangan: kecilQty + " galon kecil (Daily Report)"
+        });
+      }
+      if (jerigenQty > 0 && jerigenAmt > 0) {
+        rows.push({
+          tanggal: reportEndDate,
+          jenis: "Pemasukan",
+          kategori: "Penjualan Air Masak (Jerigen)",
+          nominal: jerigenAmt,
+          keterangan: jerigenQty + " jerigen (Daily Report)"
+        });
+      }
+
+      if (cashInTotal > 0 && (rows.filter(function(r) { return r.jenis === "Pemasukan"; }).length === 0 || remaining > 0)) {
+        rows.push({
+          tanggal: reportEndDate,
+          jenis: "Pemasukan",
+          kategori: "Penjualan Depot Air",
+          nominal: rows.some(function(r) { return r.jenis === "Pemasukan"; }) ? remaining : cashInTotal,
+          keterangan: "Rekap Cash In Daily Report"
+        });
+      }
+    }
+  }
+
+  var hasPengeluaran = rows.some(function(r) { return r.jenis === "Pengeluaran"; });
+  if (!hasPengeluaran) {
+    var dailyCashOutMatch = text.match(/cash\s*out\s*:\s*\*?\s*rp\.?\s*(\d[\d\.]*(?:,\d{1,2})?)/i);
+    var cashOutTotal = dailyCashOutMatch ? parseRupiahText(dailyCashOutMatch[1]) : 0;
+    if (cashOutTotal > 0) {
+      var catatanMatches = text.match(/\*\(\d+\)\*\s*([^\r\n]+)/g) || [];
+      var catatanText = catatanMatches.map(function(c) {
+        return c.replace(/\*\(\d+\)\*\s*/, "").trim();
+      }).filter(Boolean).join("; ");
+      rows.push({
+        tanggal: reportEndDate,
+        jenis: "Pengeluaran",
+        kategori: catatanText ? guessExpenseCategory(catatanText) : "Operasional Unit",
+        nominal: cashOutTotal,
+        keterangan: catatanText || "Cash Out Daily Report"
+      });
     }
   }
 
@@ -1071,6 +1173,8 @@ function renderDepotSection() {
   var today = todayISO();
   var expDateEl = document.getElementById("depotExpTanggal");
   if (expDateEl && !expDateEl.value) expDateEl.value = today;
+  var waDateEl = document.getElementById("depotWaDate");
+  if (waDateEl && !waDateEl.value) waDateEl.value = today;
   var waMonthEl = document.getElementById("depotWaMonth");
   if (waMonthEl && !waMonthEl.value) waMonthEl.value = currentMonthISO();
 
@@ -1461,5 +1565,104 @@ function generateDepotWaText() {
     });
   } else {
     showToast("Laporan siap disalin di kotak bawah.");
+  }
+}
+
+function generateDepotDailyWaText() {
+  var tgl = document.getElementById("depotWaDate").value || todayISO();
+  var dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  var monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+  var p = tgl.split("-");
+  var labelTgl = tgl;
+  if (p.length === 3) {
+    var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    labelTgl = dayNames[dt.getDay()] + ", " + Number(p[2]) + " " + monthNames[Number(p[1]) - 1] + " " + p[0];
+  }
+
+  var trx = state.transaksi.filter(function(t) {
+    return t.unit === "Depot Air" && t.status !== "Ditolak" && String(t.tanggal) === tgl;
+  });
+
+  var qtyAgen = 0, qtyPersonal = 0, qtyJerigen = 0, qtyKecil = 0, qtyGratis = 0;
+  var totalIn = 0, totalOut = 0;
+  var notes = [];
+
+  trx.forEach(function(t) {
+    var nom = Number(t.nominal || 0);
+    if (t.jenis === "Pemasukan") {
+      totalIn += nom;
+      var kat = String(t.kategori || "").toLowerCase();
+      var ket = String(t.keterangan || "");
+      var qMatch = ket.match(/(\d[\d\.]*)/);
+      var qNum = qMatch ? Number(qMatch[1].replace(/\./g, "")) : 0;
+
+      if (kat.indexOf("agen") !== -1) {
+        qtyAgen += qNum || Math.round(nom / 6000);
+      } else if (kat.indexOf("personal") !== -1) {
+        qtyPersonal += qNum || Math.round(nom / 7000);
+      } else if (kat.indexOf("jerigen") !== -1) {
+        if (/paket/i.test(ket)) qtyJerigen += (qNum || 1) * 3;
+        else qtyJerigen += qNum || Math.round(nom / 3000);
+      } else if (kat.indexOf("kecil") !== -1) {
+        qtyKecil += qNum || Math.round(nom / 5000);
+      } else if (kat.indexOf("gratis") !== -1) {
+        qtyGratis += qNum || 1;
+      }
+    } else if (t.jenis === "Pengeluaran") {
+      totalOut += nom;
+      notes.push(t.keterangan + " Rp." + nom.toLocaleString("id-ID"));
+    }
+  });
+
+  var saldo = totalIn - totalOut;
+  var lines = [
+    "*Daily Report*",
+    "*_Ash Shalihin Water_*",
+    "",
+    labelTgl,
+    "",
+    "A. Sales",
+    "",
+    "✅ Air Mineral Agen : " + (qtyAgen || "") + " galon",
+    "✅ Air Mineral Personal : " + (qtyPersonal || "") + " galon",
+    "✅ Air Masak: " + (qtyJerigen || "") + " jerigen",
+    "",
+    "✅ Galon kecil : " + (qtyKecil || "") + " galon",
+    "",
+    "✅ Galon Terjual: " + ((qtyAgen + qtyPersonal + qtyKecil) || "") + " galon" + (qtyGratis ? " (+ " + qtyGratis + " gratis)" : ""),
+    "",
+    "B. Finance",
+    "",
+    "✅ Cash in : *Rp." + totalIn.toLocaleString("id-ID") + ",00*",
+    "",
+    "✅ Cash Out : *Rp." + (totalOut > 0 ? totalOut.toLocaleString("id-ID") + ",00" : "") + "*",
+    "",
+    "✅ Saldo : *Rp." + saldo.toLocaleString("id-ID") + ",00*",
+    "",
+    "Catatan :"
+  ];
+
+  if (notes.length) {
+    notes.forEach(function(n, i) {
+      lines.push("*(" + (i + 1) + ")* " + n);
+    });
+  } else {
+    lines.push("*(1)* ");
+  }
+
+  var outText = lines.join("\n");
+  var outArea = document.getElementById("depotWaOutput");
+  outArea.value = outText;
+  outArea.classList.remove("hidden");
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(outText).then(function() {
+      showToast("Daily Report WA berhasil disalin!");
+    }).catch(function() {
+      showToast("Daily Report siap disalin di kotak bawah.");
+    });
+  } else {
+    showToast("Daily Report siap disalin di kotak bawah.");
   }
 }
