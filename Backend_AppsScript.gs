@@ -375,6 +375,60 @@ function doPost(e) {
       return jsonResponse({ ok: true, id: id, status: status });
     }
 
+    if (action === "addBatchTransaksi") {
+      var items = body.items || [];
+      if (!items.length) {
+        return jsonResponse({ ok: false, error: "Daftar transaksi kosong." });
+      }
+      var sTrxBatch = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
+      var statusBatch = authUser.role === "bendahara" ? "Disetujui" : "Pending";
+      var verifikatorBatch = authUser.role === "bendahara" ? authUser.nama : "";
+      var waktuBatch = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+      var baseStamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMddHHmmss");
+      var rowsToInsert = [];
+
+      for (var b = 0; b < items.length; b++) {
+        var it = items[b];
+        var nom = Number(it.nominal);
+        if (!it.tanggal || !it.jenis || !nom || nom <= 0) continue;
+
+        var uItem = authUser.role === "bendahara" ? (it.unit || "Depot Air") : authUser.unit;
+        var sDom = it.dompet_sumber || "";
+        var tDom = it.dompet_tujuan || "";
+
+        if (it.jenis === "Pemasukan" && !tDom) continue;
+        if (it.jenis === "Pengeluaran" && !sDom) continue;
+        if (it.jenis === "Mutasi" && (!sDom || !tDom || sDom === tDom)) continue;
+
+        var rowId = "TRX-" + baseStamp + "-" + ("0" + (b + 1)).slice(-2) + "-" + Math.floor(10 + Math.random() * 90);
+        rowsToInsert.push([
+          rowId,
+          waktuBatch,
+          it.tanggal,
+          it.jenis,
+          uItem,
+          it.kategori || "",
+          sDom,
+          tDom,
+          nom,
+          it.keterangan || "",
+          it.penerima || "",
+          "",
+          statusBatch,
+          authUser.nama,
+          verifikatorBatch
+        ]);
+      }
+
+      if (!rowsToInsert.length) {
+        return jsonResponse({ ok: false, error: "Tidak ada baris valid untuk disimpan." });
+      }
+
+      var startRow = sTrxBatch.getLastRow() + 1;
+      sTrxBatch.getRange(startRow, 1, rowsToInsert.length, 15).setValues(rowsToInsert);
+      return jsonResponse({ ok: true, count: rowsToInsert.length, status: statusBatch });
+    }
+
     if (action === "verifyTransaksi") {
       if (authUser.role !== "bendahara") {
         return jsonResponse({ ok: false, error: "Hanya Bendahara Umum yang dapat memverifikasi transaksi." });

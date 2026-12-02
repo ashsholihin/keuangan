@@ -8,7 +8,8 @@ var state = {
   users: [],
   units: [],
   currentJenis: "Pemasukan",
-  buktiBase64: ""
+  buktiBase64: "",
+  waParsedRows: []
 };
 
 function getGasUrl() {
@@ -233,6 +234,27 @@ function populateSelects() {
   targetWallets.forEach(function(name) {
     tujuanSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>');
   });
+
+  // Populate dropdowns di tab Import Chat WA
+  var waUnitSel = document.getElementById("waUnit");
+  var waDompetSel = document.getElementById("waDompet");
+  if (waUnitSel && waDompetSel) {
+    waUnitSel.innerHTML = "";
+    unitOptions.forEach(function(u) {
+      waUnitSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + '</option>');
+    });
+    if (isBendahara && unitOptions.indexOf("Depot Air") !== -1) {
+      waUnitSel.value = "Depot Air";
+    }
+
+    waDompetSel.innerHTML = "";
+    myWallets.forEach(function(name) {
+      waDompetSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>');
+    });
+    if (myWallets.indexOf("Kas Tunai Depot") !== -1) {
+      waDompetSel.value = "Kas Tunai Depot";
+    }
+  }
 
   setJenis(state.currentJenis);
 }
@@ -722,4 +744,281 @@ function exportCSV() {
   a.href = URL.createObjectURL(blob);
   a.download = "rekap-keuangan-yayasan-" + todayISO() + ".csv";
   a.click();
+}
+
+// =========================
+// IMPORT LAPORAN CHAT WA
+// =========================
+function parseRupiahText(raw) {
+  if (!raw) return 0;
+  var cleaned = String(raw).replace(/,\d{1,2}\b/g, "").replace(/[^\d]/g, "");
+  return cleaned ? Number(cleaned) : 0;
+}
+
+function detectReportEndDate(text) {
+  var months = {
+    januari: 1, jan: 1,
+    februari: 2, feb: 2, pebruari: 2,
+    maret: 3, mar: 3,
+    april: 4, apr: 4,
+    mei: 5,
+    juni: 6, jun: 6,
+    juli: 7, jul: 7,
+    agustus: 8, agust: 8, ags: 8, agu: 8,
+    september: 9, sep: 9, sept: 9,
+    oktober: 10, okt: 10, oct: 10,
+    november: 11, nov: 11, nopember: 11, nop: 11,
+    desember: 12, des: 12, dec: 12
+  };
+  var m = text.match(/bulan\s*:\s*([a-zA-Z]+)\s+(\d{4})/i);
+  if (m) {
+    var mNum = months[m[1].toLowerCase()];
+    var yr = Number(m[2]);
+    if (mNum && yr) {
+      var lastDay = new Date(yr, mNum, 0).getDate();
+      return yr + "-" + String(mNum).padStart(2, "0") + "-" + String(lastDay).padStart(2, "0");
+    }
+  }
+  return todayISO();
+}
+
+function guessExpenseCategory(desc) {
+  var d = desc.toLowerCase();
+  if (d.indexOf("kajian") !== -1 || d.indexOf("ustadz") !== -1 || d.indexOf("dakwah") !== -1) return "Kajian / Dakwah";
+  if (d.indexOf("bensin") !== -1 || d.indexOf("bbm") !== -1 || d.indexOf("solar") !== -1 || d.indexOf("pickup") !== -1) return "BBM & Transport";
+  if (d.indexOf("segel") !== -1 || d.indexOf("tutup") !== -1 || d.indexOf("galon") !== -1) return "Perlengkapan Galon";
+  if (d.indexOf("lab") !== -1 || d.indexOf("uji") !== -1) return "Uji Lab & Kualitas";
+  if (d.indexOf("listrik") !== -1 || d.indexOf("token") !== -1 || d.indexOf("pam") !== -1 || d.indexOf("pdam") !== -1) return "Listrik & Air";
+  if (d.indexOf("soklin") !== -1 || d.indexOf("sabun") !== -1 || d.indexOf("bersih") !== -1) return "Kebersihan & Perawatan";
+  if (d.indexOf("snack") !== -1 || d.indexOf("minum") !== -1 || d.indexOf("makan") !== -1 || d.indexOf("konsumsi") !== -1) return "Konsumsi & Perawatan";
+  return "Operasional Unit";
+}
+
+function parseWaReport() {
+  var text = document.getElementById("waImportText").value || "";
+  if (!text.trim()) {
+    showToast("Tempel dulu teks laporan WhatsApp.");
+    return;
+  }
+
+  var lines = text.split(/\r?\n/);
+  var reportEndDate = detectReportEndDate(text);
+  var rows = [];
+
+  // Ambil info tambahan Sales & Catatan untuk memperkaya keterangan pemasukan
+  var salesPersonal = (text.match(/Personal\s*:\s*([\d\.]+\s*galon)/i) || [])[1] || "";
+  var salesAgen = (text.match(/Agen\s*:\s*([\d\.]+\s*galon)/i) || [])[1] || "";
+  var salesJerigen = (text.match(/(\d[\d\.]*\s*Jerigen)/i) || [])[1] || "";
+  var gratisNote = (text.match(/gratis\s*pengisian\s*=\s*(\d+)/i) || [])[1] || "";
+
+  var inCashInSection = false;
+
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim();
+    if (!line) continue;
+
+    if (/cash\s*in/i.test(line)) {
+      inCashInSection = true;
+      continue;
+    }
+    if (/cash\s*out/i.test(line) || /^saldo\s*[:\*]/i.test(line.replace(/[^\w\s:]/g, ""))) {
+      inCashInSection = false;
+    }
+
+    // 1. Cek baris pengeluaran bertanggal: contoh "- *1/10/26* Beli segel galon 10 bandel Rp.122.000"
+    var dateMatch = line.match(/^[\-\•\*\s]*(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})[\*\s]+(.+)$/);
+    if (dateMatch) {
+      inCashInSection = false;
+      var dd = String(Number(dateMatch[1])).padStart(2, "0");
+      var mm = String(Number(dateMatch[2])).padStart(2, "0");
+      var yy = dateMatch[3].length === 2 ? "20" + dateMatch[3] : dateMatch[3];
+      var isoDate = yy + "-" + mm + "-" + dd;
+      var rest = dateMatch[4].trim();
+
+      var amtMatch = rest.match(/(?:rp\.?\s*)(\d[\d\.]*(?:,\d{1,2})?)[\*\s]*$/i);
+      if (!amtMatch) {
+        amtMatch = rest.match(/\s+(\d[\d\.]*(?:,\d{1,2})?)[\*\s]*$/);
+      }
+
+      if (amtMatch) {
+        var nominalOut = parseRupiahText(amtMatch[1]);
+        var descOut = rest.slice(0, amtMatch.index).replace(/[\*]+/g, "").trim();
+        if (nominalOut > 0 && descOut) {
+          rows.push({
+            tanggal: isoDate,
+            jenis: "Pengeluaran",
+            kategori: guessExpenseCategory(descOut),
+            nominal: nominalOut,
+            keterangan: descOut
+          });
+          continue;
+        }
+      }
+    }
+
+    // 2. Cek baris Cash In (misal "*Personal : Rp.287.000,00*")
+    if (inCashInSection) {
+      if (/total/i.test(line)) continue;
+      var rpMatch = line.match(/rp\.?\s*(\d[\d\.]*(?:,\d{1,2})?)/i);
+      if (rpMatch) {
+        var nominalIn = parseRupiahText(rpMatch[1]);
+        if (nominalIn > 0) {
+          var labelRaw = line.split(":")[0].replace(/[\*\-\•]/g, "").trim();
+          var kategoriIn = "Penjualan " + labelRaw;
+          var ketIn = "Rekap Cash In " + labelRaw;
+
+          if (/personal/i.test(labelRaw)) {
+            kategoriIn = "Penjualan Galon Personal";
+            ketIn = salesPersonal ? salesPersonal + (gratisNote ? " (termasuk info " + gratisNote + " gratis)" : "") : ketIn;
+          } else if (/agen/i.test(labelRaw)) {
+            kategoriIn = "Penjualan Galon Agen";
+            ketIn = salesAgen || ketIn;
+          } else if (/jerigen/i.test(labelRaw)) {
+            kategoriIn = "Penjualan Air Masak (Jerigen)";
+            ketIn = salesJerigen ? salesJerigen + " (paket & tip)" : ketIn;
+          }
+
+          rows.push({
+            tanggal: reportEndDate,
+            jenis: "Pemasukan",
+            kategori: kategoriIn,
+            nominal: nominalIn,
+            keterangan: ketIn
+          });
+        }
+      }
+    }
+  }
+
+  state.waParsedRows = rows;
+  if (!rows.length) {
+    document.getElementById("waPreviewCard").classList.add("hidden");
+    showToast("Tidak ada baris Pemasukan/Pengeluaran yang terbaca. Cek format teks.");
+    return;
+  }
+
+  document.getElementById("waPreviewCard").classList.remove("hidden");
+  renderWaPreview();
+  showToast("Berhasil membaca " + rows.length + " baris transaksi.");
+}
+
+function renderWaPreview() {
+  var rows = state.waParsedRows;
+  document.getElementById("waPreviewCount").textContent = rows.length;
+
+  var totIn = 0;
+  var totOut = 0;
+  var html = "";
+
+  rows.forEach(function(r, idx) {
+    if (r.jenis === "Pemasukan") totIn += Number(r.nominal || 0);
+    else if (r.jenis === "Pengeluaran") totOut += Number(r.nominal || 0);
+
+    html +=
+      "<tr>" +
+        '<td><input type="date" value="' + escapeHtml(r.tanggal) + '" onchange="updateWaRow(' + idx + ', \'tanggal\', this.value)"></td>' +
+        '<td><select onchange="updateWaRow(' + idx + ', \'jenis\', this.value)">' +
+          '<option value="Pemasukan"' + (r.jenis === "Pemasukan" ? " selected" : "") + ">Pemasukan</option>" +
+          '<option value="Pengeluaran"' + (r.jenis === "Pengeluaran" ? " selected" : "") + ">Pengeluaran</option>" +
+        "</select></td>" +
+        '<td><input type="text" value="' + escapeHtml(r.kategori) + '" onchange="updateWaRow(' + idx + ', \'kategori\', this.value)"></td>' +
+        '<td><input type="number" min="1" value="' + Number(r.nominal || 0) + '" onchange="updateWaRow(' + idx + ', \'nominal\', Number(this.value))"></td>' +
+        '<td><input type="text" value="' + escapeHtml(r.keterangan) + '" onchange="updateWaRow(' + idx + ', \'keterangan\', this.value)"></td>' +
+        '<td><button type="button" class="btn btn-danger btn-sm" onclick="removeWaRow(' + idx + ')"><i class="fa-solid fa-trash"></i></button></td>' +
+      "</tr>";
+  });
+
+  var netto = totIn - totOut;
+  document.getElementById("waPreviewBody").innerHTML = html;
+  document.getElementById("waNettoLabel").textContent = formatRp(Math.max(netto, 0));
+
+  var autoMutasiWrap = document.getElementById("waAutoMutasi").parentElement;
+  autoMutasiWrap.classList.toggle("hidden", netto <= 0 || document.getElementById("waDompet").value === "Rekening Yayasan");
+
+  document.getElementById("waPreviewSummary").innerHTML =
+    '<div class="stat-card"><div class="stat-label">Total Pemasukan</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
+    '<div class="stat-card"><div class="stat-label">Total Pengeluaran</div><div class="stat-value text-red">' + formatRp(totOut) + "</div></div>" +
+    '<div class="stat-card"><div class="stat-label">Selisih (Saldo Bersih)</div><div class="stat-value ' + (netto >= 0 ? "text-blue" : "text-red") + '">' + formatRp(netto) + "</div></div>";
+}
+
+function updateWaRow(idx, field, val) {
+  if (!state.waParsedRows[idx]) return;
+  state.waParsedRows[idx][field] = val;
+  renderWaPreview();
+}
+
+function removeWaRow(idx) {
+  state.waParsedRows.splice(idx, 1);
+  if (!state.waParsedRows.length) {
+    document.getElementById("waPreviewCard").classList.add("hidden");
+    return;
+  }
+  renderWaPreview();
+}
+
+function clearWaImport() {
+  document.getElementById("waImportText").value = "";
+  state.waParsedRows = [];
+  document.getElementById("waPreviewCard").classList.add("hidden");
+}
+
+async function submitWaBatch() {
+  if (!state.waParsedRows.length) return;
+  var unit = document.getElementById("waUnit").value;
+  var dompet = document.getElementById("waDompet").value;
+  var autoMutasi = document.getElementById("waAutoMutasi").checked;
+
+  var items = state.waParsedRows.map(function(r) {
+    return {
+      tanggal: r.tanggal,
+      jenis: r.jenis,
+      unit: unit,
+      kategori: r.kategori,
+      dompet_sumber: r.jenis === "Pengeluaran" ? dompet : "",
+      dompet_tujuan: r.jenis === "Pemasukan" ? dompet : "",
+      nominal: Number(r.nominal || 0),
+      keterangan: r.keterangan,
+      penerima: ""
+    };
+  });
+
+  if (autoMutasi && dompet !== "Rekening Yayasan") {
+    var totIn = 0;
+    var totOut = 0;
+    items.forEach(function(it) {
+      if (it.jenis === "Pemasukan") totIn += it.nominal;
+      else if (it.jenis === "Pengeluaran") totOut += it.nominal;
+    });
+    var netto = totIn - totOut;
+    if (netto > 0) {
+      var lastDate = items.reduce(function(mx, it) { return it.tanggal > mx ? it.tanggal : mx; }, items[0].tanggal);
+      items.push({
+        tanggal: lastDate,
+        jenis: "Mutasi",
+        unit: unit,
+        kategori: "Setoran Tunai ke Rekening",
+        dompet_sumber: dompet,
+        dompet_tujuan: "Rekening Yayasan",
+        nominal: netto,
+        keterangan: "Setoran saldo bersih hasil import laporan WA",
+        penerima: ""
+      });
+    }
+  }
+
+  var btn = document.getElementById("btnSaveWaBatch");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+
+  try {
+    var res = await apiCall("addBatchTransaksi", { items: items });
+    showToast("Berhasil menyimpan " + res.count + " transaksi (" + res.status + ").");
+    clearWaImport();
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Semua ke Google Sheets';
+  }
 }
