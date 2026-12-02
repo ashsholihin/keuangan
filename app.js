@@ -60,6 +60,21 @@ function currentMonthISO() {
   return todayISO().slice(0, 7);
 }
 
+function normalizeDateISO(val) {
+  if (!val) return "";
+  var s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (s.indexOf("T") !== -1) {
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      var m = String(d.getMonth() + 1).padStart(2, "0");
+      var day = String(d.getDate()).padStart(2, "0");
+      return d.getFullYear() + "-" + m + "-" + day;
+    }
+  }
+  return s.slice(0, 10);
+}
+
 function showToast(msg) {
   var el = document.getElementById("toast");
   el.textContent = msg;
@@ -172,7 +187,10 @@ async function loadDashboard() {
     state.user = data.user;
     state.dompet = data.dompet || [];
     state.allDompetNames = data.allDompetNames || state.dompet.map(function(d) { return d.nama_dompet; });
-    state.transaksi = data.transaksi || [];
+    state.transaksi = (data.transaksi || []).map(function(t) {
+      t.tanggal = normalizeDateISO(t.tanggal);
+      return t;
+    });
     state.penerima = data.penerima || [];
     state.users = data.users || [];
     state.units = data.units || [];
@@ -606,12 +624,12 @@ function renderRiwayat() {
     }
 
     var buktiLink = t.bukti_url
-      ? '<div style="margin-top:4px;"><a href="' + escapeHtml(t.bukti_url) + '" target="_blank" rel="noopener">Lihat Nota</a></div>'
+      ? '<div class="no-print" style="margin-top:4px;"><a href="' + escapeHtml(t.bukti_url) + '" target="_blank" rel="noopener">Lihat Nota</a></div>'
       : "";
 
     html +=
       "<tr>" +
-        '<td data-label="Tanggal"><div>' + escapeHtml(t.tanggal) + '<div style="font-size:11px; color:var(--muted);">Oleh: ' + escapeHtml(t.diinput_oleh) + "</div></div></td>" +
+        '<td data-label="Tanggal"><div>' + escapeHtml(t.tanggal) + '<div class="no-print" style="font-size:11px; color:var(--muted);">Oleh: ' + escapeHtml(t.diinput_oleh) + "</div></div></td>" +
         '<td data-label="Unit & Kategori"><div><strong>' + escapeHtml(t.unit) + "</strong><div>" + escapeHtml(t.kategori) + "</div></div></td>" +
         '<td data-label="Alur Kas" class="no-print"><div><span class="badge ' + jenisClass + '">' + escapeHtml(t.jenis) + '</span><div style="margin-top:4px;">' + alur + "</div></div></td>" +
         '<td data-label="Pemasukan">' + masukHtml + "</td>" +

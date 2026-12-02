@@ -227,13 +227,14 @@ function sheetToObjects(sheetName) {
   if (values.length <= 1) return [];
   var headers = values[0];
   var rows = [];
+  var tz = ss.getSpreadsheetTimeZone();
   for (var i = 1; i < values.length; i++) {
     if (values[i][0] === "" && values[i][1] === "") continue;
     var obj = { _row: i + 1 };
     for (var j = 0; j < headers.length; j++) {
       var val = values[i][j];
-      if (val instanceof Date) {
-        val = Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd");
+      if (val instanceof Date || Object.prototype.toString.call(val) === "[object Date]") {
+        val = Utilities.formatDate(val, tz, "yyyy-MM-dd");
       }
       obj[headers[j]] = val;
     }

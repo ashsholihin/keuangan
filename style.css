@@ -532,7 +532,7 @@ th {
 }
 
 /* Mobile-Friendly Layout & Bottom Nav */
-@media (max-width: 768px) {
+@media screen and (max-width: 768px) {
   .auth-card {
     padding: 22px 18px;
   }
@@ -730,7 +730,7 @@ th {
   }
 }
 
-@media (max-width: 380px) {
+@media screen and (max-width: 380px) {
   .stats-grid {
     grid-template-columns: 1fr;
   }
@@ -747,6 +747,36 @@ th {
   .print-only {
     display: block !important;
   }
-  body { background: #fff; }
-  .card { border: none; padding: 0; }
+  body {
+    background: #fff;
+    font-size: 12px;
+  }
+  .container {
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+  }
+  .card {
+    border: none;
+    padding: 0;
+    margin-bottom: 12px;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+  }
+  th {
+    background: #f1f5f9 !important;
+    color: #0f172a;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
