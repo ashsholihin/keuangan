@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202u">
+  <link rel="stylesheet" href="style.css?v=20261202v">
 </head>
 <body>
 
@@ -191,38 +191,23 @@
           </div>
 
           <form id="depotExpenseForm" onsubmit="submitDepotExpense(event)">
-            <div class="form-row-2">
-              <div class="form-group" style="margin-bottom:8px;">
-                <label for="depotExpTanggal">Tanggal</label>
-                <input type="date" id="depotExpTanggal" required>
-              </div>
-              <div class="form-group" style="margin-bottom:8px;">
-                <label for="depotExpSumber">Sumber Kas</label>
-                <select id="depotExpSumber" onchange="checkDepotExpenseBalance()">
-                  <option value="Kas Tunai Depot">Kas Laci Depot</option>
-                  <option value="Rekening Yayasan">Transfer Rekening</option>
-                </select>
-              </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="depotExpTanggal">Tanggal</label>
+              <input type="date" id="depotExpTanggal" required>
             </div>
 
+            <input type="hidden" id="depotExpSumber" value="Kas Tunai Depot">
             <input type="hidden" id="depotExpKategori" value="BBM & Transport">
 
             <div class="form-group" style="margin-bottom:8px;">
               <label for="depotExpNominal">Nominal (Rp)</label>
               <input type="number" id="depotExpNominal" inputmode="numeric" min="1" required placeholder="contoh: 200000" oninput="checkDepotExpenseBalance()">
-              <div class="pos-amt-row">
-                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(25000)">25rb</button>
-                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(50000)">50rb</button>
-                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(100000)">100rb</button>
-                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(150000)">150rb</button>
-                <button type="button" class="pos-amt-chip" onclick="setDepotExpAmt(200000)">200rb</button>
-              </div>
               <div id="depotExpSaldoWarn" class="hidden" style="font-size:11.5px; color:var(--amber); margin-top:4px;"></div>
             </div>
 
             <div class="form-group" style="margin-bottom:8px;">
               <label for="depotExpKet">Keterangan</label>
-              <input type="text" id="depotExpKet" value="Beli bensin pickup" required placeholder="Tulis rincian pengeluaran...">
+              <input type="text" id="depotExpKet" required placeholder="contoh: Beli bensin pickup">
             </div>
 
             <div class="form-group" style="margin-bottom:10px;">
@@ -762,7 +747,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "ambulance";</script>
-  <script src="config.js?v=20261202u"></script>
-  <script src="app.js?v=20261202u"></script>
+  <script src="config.js?v=20261202v"></script>
+  <script src="app.js?v=20261202v"></script>
 </body>
 </html>

@@ -1780,7 +1780,7 @@ async function submitDepotSale() {
   }
 }
 
-function pickDepotExpenseCat(btnEl, cat, defaultKet, isCustom, skipFocus) {
+function pickDepotExpenseCat(btnEl, cat, hintKet, isCustom, skipFocus) {
   document.querySelectorAll("#depotExpenseChips .pos-chip").forEach(function(c) {
     c.classList.remove("active");
   });
@@ -1789,18 +1789,12 @@ function pickDepotExpenseCat(btnEl, cat, defaultKet, isCustom, skipFocus) {
 
   var ketEl = document.getElementById("depotExpKet");
   var nomEl = document.getElementById("depotExpNominal");
+  ketEl.placeholder = hintKet ? ("contoh: " + hintKet) : "Tulis rincian pengeluaran...";
   if (isCustom) {
-    ketEl.value = "";
     if (!skipFocus) ketEl.focus();
   } else {
-    ketEl.value = defaultKet || "";
     if (!skipFocus) nomEl.focus();
   }
-}
-
-function setDepotExpAmt(amount) {
-  document.getElementById("depotExpNominal").value = amount;
-  checkDepotExpenseBalance();
 }
 
 function checkDepotExpenseBalance() {
@@ -1870,6 +1864,7 @@ async function submitDepotExpense(e) {
     });
     showToast("Pengeluaran Depot tersimpan!");
     document.getElementById("depotExpNominal").value = "";
+    document.getElementById("depotExpKet").value = "";
     clearDepotBukti();
     var firstChip = document.querySelector("#depotExpenseChips .pos-chip");
     if (firstChip) pickDepotExpenseCat(firstChip, "BBM & Transport", "Beli bensin pickup", false, true);
