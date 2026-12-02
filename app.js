@@ -2063,6 +2063,13 @@ function generateDepotDailyWaText() {
     "Catatan :"
   ];
 
+  var extraNoteEl = document.getElementById("depotWaExtraNote");
+  if (extraNoteEl && extraNoteEl.value.trim()) {
+    extraNoteEl.value.trim().split(/\r?\n/).forEach(function(line) {
+      if (line.trim()) notes.push(line.trim());
+    });
+  }
+
   if (notes.length) {
     notes.forEach(function(n, i) {
       lines.push("*(" + (i + 1) + ")* " + n);

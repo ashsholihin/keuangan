@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261202q">
+  <link rel="stylesheet" href="style.css?v=20261202r">
 </head>
 <body>
 
@@ -278,6 +278,11 @@
           <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
             Otomatis merangkum transaksi Depot menjadi format <em>Daily Report</em> atau <em>Monthly Report Ash Shalihin Water</em> siap kirim ke grup WA.
           </p>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="depotWaExtraNote">Catatan Tambahan Daily Report (Opsional)</label>
+            <textarea id="depotWaExtraNote" rows="2" placeholder="misal: Stok galon aman / titipan agen / kondisi mesin (1 baris = 1 poin catatan)"></textarea>
+          </div>
+
           <div class="filter-bar" style="margin-bottom:10px;">
             <input type="date" id="depotWaDate">
             <button type="button" class="btn btn-primary" onclick="generateDepotDailyWaText()">
@@ -290,7 +295,7 @@
               <i class="fa-solid fa-file-lines"></i> Salin Monthly Report
             </button>
           </div>
-          <textarea id="depotWaOutput" rows="10" class="hidden" readonly></textarea>
+          <textarea id="depotWaOutput" rows="10" class="hidden"></textarea>
         </div>
       </section>
 
@@ -760,7 +765,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "bendahara";</script>
-  <script src="config.js?v=20261202q"></script>
-  <script src="app.js?v=20261202q"></script>
+  <script src="config.js?v=20261202r"></script>
+  <script src="app.js?v=20261202r"></script>
 </body>
 </html>
