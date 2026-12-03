@@ -316,6 +316,8 @@ input:focus, select:focus, textarea:focus {
 
 .btn-primary { background: var(--accent); color: #fff; }
 .btn-primary:hover { background: var(--accent-hover); }
+.btn-blue { background: var(--blue); color: #fff; }
+.btn-blue:hover { background: #1d4ed8; }
 .btn-dark { background: var(--primary); color: #fff; }
 .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
 .btn-danger { background: #fee2e2; color: var(--red); }
