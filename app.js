@@ -3737,8 +3737,37 @@ function detectBsiColumnsFromItems(items) {
   var descHeaders = items.filter(function(it) { return /^deskripsi$/i.test(it.str); });
   if (!descHeaders.length) return null;
   var headerY = descHeaders[0].y;
-  var rowItems = items.filter(function(it) { return Math.abs(it.y - headerY) <= 8; })
+  var bandItems = items.filter(function(it) { return Math.abs(it.y - headerY) <= 18; })
     .sort(function(a, b) { return a.x - b.x; });
+
+  // Gabungkan header 2 baris (mis. "Nama" + "Pengirim", "Bank" + "Pengirim", "Saldo" + "Riil")
+  var clusters = [];
+  bandItems.forEach(function(it) {
+    var cx = it.x + (it.width || 0) / 2;
+    var match = clusters.find(function(c) { return Math.abs(c.center - cx) <= 26; });
+    if (match) {
+      match.items.push(it);
+      var minX = Math.min(match.x, it.x);
+      var maxX = Math.max(match.maxX, it.x + (it.width || 0));
+      match.x = minX;
+      match.maxX = maxX;
+      match.center = (minX + maxX) / 2;
+    } else {
+      clusters.push({
+        items: [it],
+        x: it.x,
+        maxX: it.x + (it.width || 0),
+        center: cx
+      });
+    }
+  });
+
+  clusters.forEach(function(c) {
+    c.text = c.items.sort(function(a, b) {
+      if (Math.abs(b.y - a.y) > 3) return b.y - a.y;
+      return a.x - b.x;
+    }).map(function(it) { return it.str; }).join(" ").replace(/\s+/g, " ").trim();
+  });
 
   var defs = [
     { key: "no", re: /^no$/i },
@@ -3757,19 +3786,20 @@ function detectBsiColumnsFromItems(items) {
 
   var cols = [];
   defs.forEach(function(d) {
-    var hit = rowItems.find(function(it) { return d.re.test(it.str); });
-    if (hit) cols.push({ key: d.key, x: hit.x });
+    var hit = clusters.find(function(c) { return d.re.test(c.text); });
+    if (hit) cols.push({ key: d.key, x: hit.x, center: hit.center || hit.x });
   });
-  cols.sort(function(a, b) { return a.x - b.x; });
+  cols.sort(function(a, b) { return a.center - b.center; });
   return cols.length >= 6 ? cols : null;
 }
 
-function getBsiColKey(x, cols) {
-  var chosen = cols[0].key;
-  for (var i = 0; i < cols.length; i++) {
-    if (x >= cols[i].x - 6) chosen = cols[i].key;
+function getBsiColKey(item, cols) {
+  var cx = item.x + (item.width || 0) / 2;
+  for (var i = 0; i < cols.length - 1; i++) {
+    var midpoint = (cols[i].center + cols[i + 1].center) / 2;
+    if (cx < midpoint) return cols[i].key;
   }
-  return chosen;
+  return cols[cols.length - 1].key;
 }
 
 async function handleBsiPdfUpload(input) {
@@ -3791,6 +3821,7 @@ async function handleBsiPdfUpload(input) {
         return {
           x: item.transform[4],
           y: item.transform[5],
+          width: Number(item.width || 0),
           str: String(item.str || "").trim()
         };
       }).filter(function(it) { return it.str; });
@@ -3805,13 +3836,13 @@ async function handleBsiPdfUpload(input) {
         }).sort(function(a, b) { return b.y - a.y; });
 
         for (var i = 0; i < dateAnchors.length; i++) {
-          var topY = dateAnchors[i].y + 6;
-          var botY = (i + 1 < dateAnchors.length) ? (dateAnchors[i + 1].y + 6) : -99999;
+          var topY = dateAnchors[i].y + 8;
+          var botY = (i + 1 < dateAnchors.length) ? (dateAnchors[i + 1].y + 8) : -99999;
           var rowItems = items.filter(function(it) { return it.y <= topY && it.y > botY; });
 
           var buckets = {};
           rowItems.forEach(function(it) {
-            var ck = getBsiColKey(it.x, cols);
+            var ck = getBsiColKey(it, cols);
             if (!buckets[ck]) buckets[ck] = [];
             buckets[ck].push(it);
           });
@@ -3826,14 +3857,18 @@ async function handleBsiPdfUpload(input) {
 
           var debVal = parseBankDecimalAmount(getCell("debet"));
           var kreVal = parseBankDecimalAmount(getCell("kredit"));
+          if (!debVal && !kreVal) continue;
           var amtPart = debVal > 0 ? ("DEBET " + debVal) : ("KREDIT " + kreVal);
           var pengirimStr = getCell("pengirim");
-          var bankStr = getCell("bankPengirim");
-          var senderPart = pengirimStr + (bankStr ? " (" + bankStr + ")" : "");
+          var bankSrcStr = getCell("bankPengirim");
+          var penerimaStr = getCell("penerima");
+          var bankDstStr = getCell("bankPenerima");
+          var senderPart = pengirimStr + (bankSrcStr ? " (" + bankSrcStr + ")" : "");
+          var recipPart = penerimaStr + (bankDstStr ? " (" + bankDstStr + ")" : "");
           structuredLines.push([
             dateAnchors[i].str,
             amtPart,
-            senderPart.trim(),
+            senderPart.trim() + (recipPart.trim() ? (" -> " + recipPart.trim()) : ""),
             getCell("deskripsi"),
             "[" + getCell("kode") + "]"
           ].join(" | "));
@@ -3875,7 +3910,45 @@ function parseBankDecimalAmount(token) {
   return parseRupiahText(clean);
 }
 
-function classifyBsiRow(isoDate, isDebit, nominal, senderName, bankSrc, descRaw, txCode, ctx) {
+function cleanBsiBankName(bank) {
+  return String(bank || "")
+    .replace(/\bJkt\b/gi, "")
+    .replace(/\bIndonesia\b/gi, function(m, off, full) {
+      return /syariah/i.test(full) ? "Indonesia" : "";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanBsiNoise(text) {
+  var s = String(text || "").trim();
+  if (!s) return "";
+  s = s
+    .replace(/\b\d{1,3}\s+(?=FT\d{5,})/gi, "")
+    .replace(/\bFT\d{5,}[A-Z0-9\\\/-]*\b/gi, " ")
+    .replace(/\bBank\s+Syariah(?:\s+Indonesia)?\b/gi, " ")
+    .replace(/\bYAYASAN(?:\s+ASH)?\s+SHOLIHIN\b/gi, " ")
+    .replace(/\bASH\s+SHOLIHIN\b/gi, " ")
+    .replace(/\bSHOLIHIN\b/gi, " ")
+    .replace(/\bINDONES(?:IA)?\b/gi, " ")
+    .replace(/^\d{1,3}\s+/, "")
+    .replace(/\s*-\s*$/g, "")
+    .replace(/^\s*-\s*/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // Hapus kata berulang berturutan (misal "Bank BRI Bank BRI")
+  var words = s.split(" ").filter(Boolean);
+  var dedup = [];
+  words.forEach(function(w) {
+    if (!dedup.length || dedup[dedup.length - 1].toLowerCase() !== w.toLowerCase()) {
+      dedup.push(w);
+    }
+  });
+  return dedup.join(" ").trim();
+}
+
+function classifyBsiRow(isoDate, isDebit, nominal, senderName, bankSrc, recipientName, bankDst, descRaw, txCode, ctx) {
   var jenis = isDebit ? "Pengeluaran" : "Pemasukan";
   var kategori = isDebit ? "Lainnya" : "Donasi / Infaq";
   var penerima = "";
@@ -3883,6 +3956,16 @@ function classifyBsiRow(isoDate, isDebit, nominal, senderName, bankSrc, descRaw,
   var domSumber = isDebit ? ctx.bsiDompet : "";
   var domTujuan = isDebit ? "" : ctx.bsiDompet;
   var body = String(descRaw || "").trim();
+  var cleanSender = cleanBsiNoise(senderName || "");
+  var cleanBankSrc = cleanBsiBankName(bankSrc || "");
+  var cleanRecip = String(recipientName || "").trim();
+  var cleanBankDst = cleanBsiBankName(bankDst || "");
+
+  var isTransferToYayasan = isDebit && (
+    /trf\s*ke\s*-/i.test(body) ||
+    /\bke\s*-\s*yayasan/i.test(body) ||
+    /ash\s*sholihin|yayasan\s*ash/i.test(cleanRecip + " " + body)
+  );
 
   if (/biaya\s*administrasi/i.test(body)) {
     if (!isDebit && txCode === "962" && ctx.skipAdminRev) return null;
@@ -3900,29 +3983,44 @@ function classifyBsiRow(isoDate, isDebit, nominal, senderName, bankSrc, descRaw,
     jenis = "Pemasukan";
     kategori = "Lainnya";
     keterangan = "Bagi Hasil / Bonus Bank BSI";
-  } else if (isDebit && /trf\s*ke\s*-/i.test(body)) {
+  } else if (isTransferToYayasan) {
     jenis = "Mutasi";
     kategori = "Transfer Antar Rekening";
     domSumber = ctx.bsiDompet;
     domTujuan = ctx.mutasiTarget;
-    var trfKeIdx = body.search(/(?:op\s*ambulance\s*-\s*)?trf\s*ke\s*-/i);
-    keterangan = trfKeIdx !== -1 ? body.slice(trfKeIdx).trim() : body;
+    keterangan = "Transfer ke " + (ctx.mutasiTarget || "Rekening Yayasan Ash Shalihin");
   } else if (!isDebit) {
     var bifastM = body.match(/BIFAST\s*-\s*TRF\s*Dari\s*-\s*([^-]+?)\s*-\s*(.+)$/i);
     var trfDariM = body.match(/TRF\s*Dari\s*-\s*(\d+)\s*-\s*(.+)$/i);
     if (bifastM) {
-      penerima = senderName || bifastM[2].trim();
-      keterangan = "Transfer via " + (bankSrc || bifastM[1].trim());
+      penerima = cleanSender || cleanBsiNoise(bifastM[2]);
+      var bankUsed = cleanBankSrc || cleanBsiBankName(bifastM[1]);
+      keterangan = bankUsed ? ("Transfer masuk via " + bankUsed) : "Transfer masuk / Infaq";
     } else if (trfDariM) {
-      penerima = senderName || trfDariM[2].trim();
-      keterangan = "Transfer via " + (bankSrc || trfDariM[1].trim());
+      penerima = cleanSender || cleanBsiNoise(trfDariM[2]);
+      var bankUsed2 = cleanBankSrc || cleanBsiBankName(trfDariM[1]);
+      keterangan = bankUsed2 ? ("Transfer masuk via " + bankUsed2) : "Transfer masuk / Infaq";
     } else {
-      penerima = senderName || "";
-      keterangan = (bankSrc ? bankSrc + " - " : "") + body.slice(0, 80);
+      var cleanBody = cleanBsiNoise(body);
+      penerima = cleanSender;
+      if (penerima && cleanBankSrc) {
+        keterangan = "Transfer masuk via " + cleanBankSrc;
+      } else if (cleanBankSrc && cleanBody) {
+        keterangan = "Transfer masuk via " + cleanBankSrc + (cleanBody.toLowerCase().indexOf(cleanBankSrc.toLowerCase()) === -1 ? " — " + cleanBody.slice(0, 60) : "");
+      } else {
+        keterangan = cleanBody ? cleanBody.slice(0, 80) : (cleanBankSrc ? ("Transfer masuk via " + cleanBankSrc) : "Pemasukan Rekening BSI");
+      }
     }
   } else {
     kategori = guessExpenseCategory(body);
-    keterangan = body.slice(0, 100);
+    var cleanRecipOut = cleanBsiNoise(cleanRecip);
+    var cleanBodyOut = cleanBsiNoise(body);
+    penerima = cleanRecipOut;
+    if (cleanRecipOut) {
+      keterangan = "Transfer ke " + cleanRecipOut + (cleanBankDst ? " (" + cleanBankDst + ")" : "");
+    } else {
+      keterangan = cleanBodyOut ? cleanBodyOut.slice(0, 90) : "Pengeluaran Rekening BSI";
+    }
   }
 
   return {
@@ -3955,11 +4053,19 @@ function parseBsiMutation() {
 
   var parsed = [];
 
-  // Mode 1: Format baris terstruktur hasil ekstraksi kolom PDF ("DD-MM-YYYY | KREDIT/DEBET 100000 | NAMA (BANK) | DESKRIPSI | [KODE]")
+  // Mode 1: Format baris terstruktur hasil ekstraksi kolom PDF
   var lines = rawText.split(/\r?\n/);
   var isStructured = lines.some(function(l) {
     return /^\d{2}-\d{2}-\d{4}\s*\|\s*(?:DEBET|KREDIT)\s+/i.test(l.trim());
   });
+
+  var parseParty = function(str) {
+    var t = String(str || "").trim();
+    if (!t) return { name: "", bank: "" };
+    var bm = t.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+    if (bm) return { name: bm[1].trim(), bank: bm[2].trim() };
+    return { name: t, bank: "" };
+  };
 
   if (isStructured) {
     lines.forEach(function(l) {
@@ -3969,19 +4075,14 @@ function parseBsiMutation() {
       var isDebit = m[4].toUpperCase() === "DEBET";
       var nominal = parseBankDecimalAmount(m[5]);
       if (!nominal || nominal <= 0) return;
-      var senderRaw = m[6].trim();
-      var senderName = senderRaw;
-      var bankSrc = "";
-      var bm = senderRaw.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
-      if (bm) {
-        senderName = bm[1].trim();
-        bankSrc = bm[2].trim();
-      }
-      var rowObj = classifyBsiRow(isoDate, isDebit, nominal, senderName, bankSrc, m[7].trim(), m[8] || "", ctx);
+      var parties = m[6].split("->");
+      var srcP = parseParty(parties[0] || "");
+      var dstP = parseParty(parties[1] || "");
+      var rowObj = classifyBsiRow(isoDate, isDebit, nominal, srcP.name, srcP.bank, dstP.name, dstP.bank, m[7].trim(), m[8] || "", ctx);
       if (rowObj) parsed.push(rowObj);
     });
   } else {
-    // Mode 2: Teks mentah / copy-paste PDF / OCR (pecah per tanggal DD-MM-YYYY, walau HH.MM terpisah baris)
+    // Mode 2: Teks mentah / copy-paste PDF / OCR
     var normalized = rawText.replace(/\r?\n/g, " ").replace(/\s+/g, " ");
     var chunks = normalized.split(/(?=\b\d{2}-\d{2}-\d{4}\b)/);
 
@@ -3991,14 +4092,11 @@ function parseBsiMutation() {
       if (!dm) return;
 
       var isoDate = dm[3] + "-" + dm[2] + "-" + dm[1];
-      // Buang token jam HH.MM agar tidak tertukar dengan angka desimal (misal 07.12)
       var rest = dm[4].replace(/\b(?:[01]\d|2[0-3])\.\d{2}\b/g, " ").replace(/\s+/g, " ").trim();
 
       var numMatches = rest.match(/\d[\d.,]*\.\d{2}-?|\d[\d.,]*,\d{2}-?/g);
       if (!numMatches || numMatches.length < 2) return;
 
-      // Ambil pasangan angka terakhir (Nominal + Saldo Riil); jika urutannya berdekatan, numMatches[length-2] adalah nominal,
-      // atau jika ada teks wrapped setelah Saldo Riil tetap ambil pasangan pertama jika >= 2 angka di blok tersebut.
       var amtToken = numMatches[0];
       if (numMatches.length > 2) {
         amtToken = numMatches[numMatches.length - 2];
@@ -4011,7 +4109,7 @@ function parseBsiMutation() {
       var txCode = tailCodeMatch ? tailCodeMatch[1] : "";
       var bodyDesc = rest.replace(numMatches[0], " ").replace(numMatches[1] || "", " ").replace(/\b\d{3}\b/g, " ").replace(/\s+/g, " ").trim();
 
-      var rowObj = classifyBsiRow(isoDate, isDebit, nominal, "", "", bodyDesc, txCode, ctx);
+      var rowObj = classifyBsiRow(isoDate, isDebit, nominal, "", "", "", "", bodyDesc, txCode, ctx);
       if (rowObj) parsed.push(rowObj);
     });
   }
