@@ -2628,6 +2628,21 @@ function waitImagesAndPrint(containerEl) {
   });
 }
 
+function fitA4PreviewPaper() {
+  var modal = document.getElementById("printPreviewModal");
+  var paper = document.getElementById("printPreviewPaper");
+  if (!modal || !paper || modal.classList.contains("hidden")) return;
+  var stage = paper.parentElement;
+  if (!stage) return;
+  paper.style.zoom = "";
+  var availW = Math.max(240, stage.clientWidth - 28);
+  var paperW = paper.offsetWidth || 794;
+  var scale = availW < paperW ? Math.max(0.4, availW / paperW) : 1;
+  if (scale < 1) paper.style.zoom = scale.toFixed(3);
+}
+
+window.addEventListener("resize", fitA4PreviewPaper);
+
 function openPrintPreviewModal(html, title, subtitle) {
   var modal = document.getElementById("printPreviewModal");
   var paper = document.getElementById("printPreviewPaper");
@@ -2639,12 +2654,13 @@ function openPrintPreviewModal(html, title, subtitle) {
   }
   var titleEl = document.getElementById("printPreviewTitle");
   var subEl = document.getElementById("printPreviewSubtitle");
-  if (titleEl) titleEl.textContent = title || "Preview PDF (A4)";
-  if (subEl) subEl.textContent = subtitle || "Ukuran Kertas A4 Portrait • Siap cetak atau Simpan sebagai PDF";
+  if (titleEl) titleEl.textContent = title || "Preview PDF (A4 Portrait)";
+  if (subEl) subEl.textContent = subtitle || "A4 Portrait • Siap cetak atau Simpan sebagai PDF";
   paper.innerHTML = html;
   var stage = paper.parentElement;
   if (stage) stage.scrollTop = 0;
   modal.classList.remove("hidden");
+  requestAnimationFrame(fitA4PreviewPaper);
 }
 
 function confirmPrintPreview() {

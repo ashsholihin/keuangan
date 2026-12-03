@@ -1101,12 +1101,12 @@ th {
 .a4-preview-stage {
   flex: 1;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
   background: #475569;
-  padding: 16px;
+  padding: 14px;
 }
 .a4-paper {
   width: 210mm;
-  min-width: 720px;
   min-height: 297mm;
   margin: 0 auto;
   padding: 12mm;
@@ -1116,6 +1116,7 @@ th {
   line-height: 1.4;
   border-radius: 3px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.35);
+  box-sizing: border-box;
 }
 .a4-paper table {
   width: 100%;
@@ -1129,6 +1130,7 @@ th {
   padding: 6px;
   text-align: left;
   vertical-align: top;
+  overflow-wrap: break-word;
 }
 .a4-paper th {
   background: transparent !important;
@@ -1147,11 +1149,12 @@ th {
   padding-top: 14px;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 12mm;
-  }
   .topbar, .nav-tabs, .no-print {
     display: none !important;
   }
@@ -1192,6 +1195,7 @@ th {
     border: none;
     border-bottom: 1px solid #e2e8f0;
     padding: 6px;
+    overflow-wrap: break-word;
   }
   th {
     background: transparent !important;
