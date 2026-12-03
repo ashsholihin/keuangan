@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203l">
+  <link rel="stylesheet" href="style.css?v=20261203m">
 </head>
 <body>
 
@@ -345,9 +345,17 @@
                 <input type="text" id="ambAlamat" placeholder="misal: Kragilan">
               </div>
             </div>
-            <div class="form-group" style="margin-bottom:10px;">
+            <div class="form-group" style="margin-bottom:8px;">
               <label for="ambKet">Keterangan (Opsional)</label>
               <input type="text" id="ambKet" placeholder="contoh: kontrol / terapi / pasca opname">
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="ambGiatFoto">Foto Dokumentasi (Opsional)</label>
+              <input type="file" id="ambGiatFoto" accept="image/*" onchange="previewAmbGiatFoto(this)">
+              <div id="ambGiatFotoPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
+                <img id="ambGiatFotoPreviewImg" alt="Preview foto giat" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearAmbGiatFoto()">Hapus Foto</button>
+              </div>
             </div>
             <button type="submit" class="btn btn-primary btn-block" id="btnAmbSaveGiat">
               <i class="fa-solid fa-save"></i> Simpan Giat
@@ -1020,7 +1028,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "depot";</script>
-  <script src="config.js?v=20261203l"></script>
-  <script src="app.js?v=20261203l"></script>
+  <script src="config.js?v=20261203m"></script>
+  <script src="app.js?v=20261203m"></script>
 </body>
 </html>

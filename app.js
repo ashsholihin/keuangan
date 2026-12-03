@@ -44,6 +44,7 @@ var state = {
   depotCart: {},
   depotExpBuktiBase64: "",
   depotKasLaci: 0,
+  ambGiatFotoBase64: "",
   ambCashBuktiBase64: "",
   importMode: "wa",
   laporanView: "keuangan",
@@ -1913,12 +1914,7 @@ function clearDepotBukti() {
   document.getElementById("depotExpPreviewWrap").classList.add("hidden");
 }
 
-function previewDepotBukti(input) {
-  var file = input.files && input.files[0];
-  if (!file) {
-    clearDepotBukti();
-    return;
-  }
+function compressImageFile(file, onDone) {
   var reader = new FileReader();
   reader.onload = function(ev) {
     var tempImg = new Image();
@@ -1929,13 +1925,24 @@ function previewDepotBukti(input) {
       canvas.width = Math.round(tempImg.width * scale);
       canvas.height = Math.round(tempImg.height * scale);
       canvas.getContext("2d").drawImage(tempImg, 0, 0, canvas.width, canvas.height);
-      state.depotExpBuktiBase64 = canvas.toDataURL("image/jpeg", 0.72);
-      document.getElementById("depotExpPreviewImg").src = state.depotExpBuktiBase64;
-      document.getElementById("depotExpPreviewWrap").classList.remove("hidden");
+      onDone(canvas.toDataURL("image/jpeg", 0.72));
     };
     tempImg.src = ev.target.result;
   };
   reader.readAsDataURL(file);
+}
+
+function previewDepotBukti(input) {
+  var file = input.files && input.files[0];
+  if (!file) {
+    clearDepotBukti();
+    return;
+  }
+  compressImageFile(file, function(dataUrl) {
+    state.depotExpBuktiBase64 = dataUrl;
+    document.getElementById("depotExpPreviewImg").src = dataUrl;
+    document.getElementById("depotExpPreviewWrap").classList.remove("hidden");
+  });
 }
 
 async function submitDepotExpense(e) {
@@ -2623,6 +2630,27 @@ function pickAmbGiatType(btnEl, jenisGiat) {
   }
 }
 
+function clearAmbGiatFoto() {
+  state.ambGiatFotoBase64 = "";
+  var el = document.getElementById("ambGiatFoto");
+  var wrap = document.getElementById("ambGiatFotoPreviewWrap");
+  if (el) el.value = "";
+  if (wrap) wrap.classList.add("hidden");
+}
+
+function previewAmbGiatFoto(input) {
+  var file = input.files && input.files[0];
+  if (!file) {
+    clearAmbGiatFoto();
+    return;
+  }
+  compressImageFile(file, function(dataUrl) {
+    state.ambGiatFotoBase64 = dataUrl;
+    document.getElementById("ambGiatFotoPreviewImg").src = dataUrl;
+    document.getElementById("ambGiatFotoPreviewWrap").classList.remove("hidden");
+  });
+}
+
 async function submitAmbGiat(e) {
   e.preventDefault();
   var btn = document.getElementById("btnAmbSaveGiat");
@@ -2638,7 +2666,8 @@ async function submitAmbGiat(e) {
         tujuan: document.getElementById("ambTujuan").value.trim(),
         pasien: document.getElementById("ambPasien").value.trim(),
         alamat: document.getElementById("ambAlamat").value.trim(),
-        keterangan: document.getElementById("ambKet").value.trim()
+        keterangan: document.getElementById("ambKet").value.trim(),
+        foto_base64: state.ambGiatFotoBase64
       }
     });
     showToast("Giat Ambulance tersimpan!");
@@ -2646,6 +2675,7 @@ async function submitAmbGiat(e) {
     document.getElementById("ambPasien").value = "";
     document.getElementById("ambAlamat").value = "";
     document.getElementById("ambKet").value = "";
+    clearAmbGiatFoto();
     await loadDashboard();
   } catch (err) {
     showToast(err.message);
@@ -2668,6 +2698,7 @@ function buildAmbLogListHtml(rows) {
     var metaParts = [];
     if (g.pasien) metaParts.push("a.n. " + escapeHtml(g.pasien) + (g.alamat ? " (" + escapeHtml(g.alamat) + ")" : ""));
     if (g.keterangan) metaParts.push(escapeHtml(g.keterangan));
+    if (g.foto_url) metaParts.push('<a href="' + escapeHtml(g.foto_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-image"></i> Foto</a>');
     var canDel = isBendahara || (state.user && g.diinput_oleh === state.user.nama);
     var delBtn = canDel
       ? '<button type="button" class="btn btn-danger btn-sm" style="padding:3px 7px; min-height:26px;" onclick="deleteAmbGiat(\'' + escapeHtml(g.id) + '\')" title="Hapus"><i class="fa-solid fa-trash"></i></button>'
@@ -3003,23 +3034,11 @@ function previewAmbBukti(input) {
     clearAmbBukti();
     return;
   }
-  var reader = new FileReader();
-  reader.onload = function(ev) {
-    var tempImg = new Image();
-    tempImg.onload = function() {
-      var maxW = 1000;
-      var scale = tempImg.width > maxW ? maxW / tempImg.width : 1;
-      var canvas = document.createElement("canvas");
-      canvas.width = Math.round(tempImg.width * scale);
-      canvas.height = Math.round(tempImg.height * scale);
-      canvas.getContext("2d").drawImage(tempImg, 0, 0, canvas.width, canvas.height);
-      state.ambCashBuktiBase64 = canvas.toDataURL("image/jpeg", 0.72);
-      document.getElementById("ambCashPreviewImg").src = state.ambCashBuktiBase64;
-      document.getElementById("ambCashPreviewWrap").classList.remove("hidden");
-    };
-    tempImg.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
+  compressImageFile(file, function(dataUrl) {
+    state.ambCashBuktiBase64 = dataUrl;
+    document.getElementById("ambCashPreviewImg").src = dataUrl;
+    document.getElementById("ambCashPreviewWrap").classList.remove("hidden");
+  });
 }
 
 async function submitAmbCash(e) {

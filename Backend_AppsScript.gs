@@ -149,9 +149,12 @@ function ensureAmbulanceSheet(ss) {
       "pasien",
       "alamat",
       "keterangan",
-      "diinput_oleh"
+      "diinput_oleh",
+      "foto_url"
     ]);
-    formatHeader(sAmb, 10);
+    formatHeader(sAmb, 11);
+  } else if (sAmb.getLastColumn() < 11 || String(sAmb.getRange(1, 11).getValue()).trim() !== "foto_url") {
+    sAmb.getRange(1, 11).setValue("foto_url").setBackground("#0f172a").setFontColor("#ffffff").setFontWeight("bold");
   }
   return sAmb;
 }
@@ -359,7 +362,12 @@ function authenticate(username, pin) {
   return null;
 }
 
-function saveReceiptToDrive(base64Data, fileName) {
+function getOrCreateSubFolder(parentFolder, folderName) {
+  var it = parentFolder.getFoldersByName(folderName);
+  return it.hasNext() ? it.next() : parentFolder.createFolder(folderName);
+}
+
+function saveReceiptToDrive(base64Data, fileName, subFolders) {
   if (!base64Data) return "";
   try {
     var parts = base64Data.split(",");
@@ -370,9 +378,16 @@ function saveReceiptToDrive(base64Data, fileName) {
     if (match && match[1]) mimeType = match[1];
 
     var folders = DriveApp.getFoldersByName(DRIVE_FOLDER_NAME);
-    var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(DRIVE_FOLDER_NAME);
+    var targetFolder = folders.hasNext() ? folders.next() : DriveApp.createFolder(DRIVE_FOLDER_NAME);
+    if (subFolders && subFolders.length) {
+      for (var i = 0; i < subFolders.length; i++) {
+        var subName = String(subFolders[i] || "").trim();
+        if (subName) targetFolder = getOrCreateSubFolder(targetFolder, subName);
+      }
+    }
+
     var blob = Utilities.newBlob(Utilities.base64Decode(raw), mimeType, fileName || ("bukti-" + Date.now() + ".jpg"));
-    var file = folder.createFile(blob);
+    var file = targetFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     return "https://drive.google.com/file/d/" + file.getId() + "/view";
   } catch (err) {
@@ -522,7 +537,8 @@ function doPost(e) {
         return jsonResponse({ ok: false, error: built.error });
       }
       if (p.bukti_base64) {
-        built.row[11] = saveReceiptToDrive(p.bukti_base64, "bukti-" + built.unit + "-" + p.tanggal + ".jpg");
+        var driveFolders = built.unit === "Ambulance" ? ["Ambulance", "Nota Kas"] : [built.unit || "Umum"];
+        built.row[11] = saveReceiptToDrive(p.bukti_base64, "bukti-" + built.unit + "-" + p.tanggal + ".jpg", driveFolders);
       }
 
       ssTrx.getSheetByName(SHEET_TRANSAKSI).appendRow(built.row);
@@ -741,6 +757,9 @@ function doPost(e) {
       var ambId = "AMB-" + Utilities.formatDate(nowAmb, tzAmb, "yyyyMMddHHmmss") + "-" + Math.floor(100 + Math.random() * 900);
       var waktuAmb = Utilities.formatDate(nowAmb, tzAmb, "yyyy-MM-dd HH:mm:ss");
       var sAmbAdd = ensureAmbulanceSheet(ssAmb);
+      var fotoUrl = gp.foto_base64
+        ? saveReceiptToDrive(gp.foto_base64, "giat-ambulance-" + gp.tanggal + ".jpg", ["Ambulance", "Foto Giat"])
+        : "";
       sAmbAdd.appendRow([
         ambId,
         waktuAmb,
@@ -751,7 +770,8 @@ function doPost(e) {
         gp.pasien || "",
         gp.alamat || "",
         gp.keterangan || "",
-        authUser.nama
+        authUser.nama,
+        fotoUrl
       ]);
       return jsonResponse({ ok: true, id: ambId });
     }
@@ -784,14 +804,15 @@ function doPost(e) {
           itA.pasien || "",
           itA.alamat || "",
           itA.keterangan || "",
-          authUser.nama
+          authUser.nama,
+          ""
         ]);
       }
       if (!ambRows.length) {
         return jsonResponse({ ok: false, error: "Tidak ada baris giat valid untuk disimpan." });
       }
       var sAmbBatch = ensureAmbulanceSheet(ssAmbB);
-      sAmbBatch.getRange(sAmbBatch.getLastRow() + 1, 1, ambRows.length, 10).setValues(ambRows);
+      sAmbBatch.getRange(sAmbBatch.getLastRow() + 1, 1, ambRows.length, 11).setValues(ambRows);
       return jsonResponse({ ok: true, count: ambRows.length });
     }
 
