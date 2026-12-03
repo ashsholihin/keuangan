@@ -1101,18 +1101,25 @@ function callGeminiSabOcr(apiKey, mimeType, base64Data, hintMonth) {
     }
   };
 
-  var models = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"];
+  var models = [
+    "gemini-2.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+    "gemini-2.5-pro"
+  ];
   var tryResult = tryCallGeminiModels(apiKey, models, reqBody);
   if (tryResult.data) return tryResult.data;
 
-  // Fallback otomatis: ambil daftar model aktif langsung dari Google API
-  var liveModels = listActiveGeminiFlashModels(apiKey);
+  // Fallback otomatis: ambil seluruh model Gemini aktif dari API (flash / lite / pro)
+  var liveModels = listActiveGeminiModels(apiKey, models);
   if (liveModels.length) {
     var retryResult = tryCallGeminiModels(apiKey, liveModels, reqBody);
     if (retryResult.data) return retryResult.data;
-    throw new Error("OCR gagal: " + (retryResult.error || tryResult.error));
+    throw new Error("OCR gagal: " + (retryResult.error || tryResult.error) + " (dicoba: " + models.concat(liveModels).join(", ") + ")");
   }
-  throw new Error("OCR gagal: " + tryResult.error);
+  throw new Error("OCR gagal: " + tryResult.error + " (dicoba: " + models.join(", ") + ")");
 }
 
 function tryCallGeminiModels(apiKey, models, reqBody) {
@@ -1152,12 +1159,17 @@ function tryCallGeminiModels(apiKey, models, reqBody) {
     if (code === 401 || code === 403 || (code === 400 && /api\s*key/i.test(lastErr))) {
       throw new Error("Gemini API Key bermasalah (" + lastErr + ").");
     }
+    if (code === 503 || code === 429) {
+      Utilities.sleep(600);
+    }
   }
   return { error: lastErr };
 }
 
-function listActiveGeminiFlashModels(apiKey) {
+function listActiveGeminiModels(apiKey, excludeList) {
   try {
+    var skip = {};
+    (excludeList || []).forEach(function(x) { skip[String(x).replace(/^models\//, "")] = true; });
     var res = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models", {
       method: "get",
       headers: { "x-goog-api-key": apiKey },
@@ -1167,11 +1179,15 @@ function listActiveGeminiFlashModels(apiKey) {
     var json = JSON.parse(res.getContentText() || "{}");
     var list = (json.models || []).filter(function(m) {
       var methods = m.supportedGenerationMethods || [];
-      return methods.indexOf("generateContent") !== -1 && /gemini.*flash/i.test(m.name || "");
+      var nm = String(m.name || "").replace(/^models\//, "");
+      if (methods.indexOf("generateContent") === -1) return false;
+      if (!/^gemini-/i.test(nm) || skip[nm]) return false;
+      if (/tts|image|embedding|audio|robotics|computer-use|live|nano/i.test(nm)) return false;
+      return true;
     }).map(function(m) {
       return String(m.name || "").replace(/^models\//, "");
     });
-    return list.reverse().slice(0, 4);
+    return list.reverse().slice(0, 6);
   } catch (e) {
     return [];
   }
