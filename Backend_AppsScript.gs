@@ -135,6 +135,15 @@ function setupSpreadsheet() {
   }
 }
 
+/**
+ * Jalankan fungsi ini 1x dari editor Apps Script lalu klik Review Permissions -> Allow
+ * agar Web App mendapat izin UrlFetchApp (akses Gemini AI). Setelah sukses, wajib Deploy New Version.
+ */
+function izinkanAksesAi() {
+  var res = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/", { muteHttpExceptions: true });
+  Logger.log("Izin eksternal aktif. Status HTTP: " + res.getResponseCode());
+}
+
 function ensureAmbulanceSheet(ss) {
   var sAmb = ss.getSheetByName(SHEET_AMBULANCE);
   if (!sAmb) {
