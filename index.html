@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203z">
+  <link rel="stylesheet" href="style.css?v=20261203aa">
 </head>
 <body>
 
@@ -308,11 +308,8 @@
       <!-- TAB AMBULANCE 1: LOG GIAT / PERJALANAN -->
       <section id="tabAmbGiat" class="tab-panel hidden">
         <div class="card" style="padding:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <div style="margin-bottom:10px;">
             <strong style="font-size:14px;"><i class="fa-solid fa-truck-medical text-red"></i> Catat Giat Ambulance</strong>
-            <button type="button" id="btnToggleAmbExtra" class="btn btn-outline btn-sm" onclick="toggleAmbExtra()" style="font-size:12px; padding:4px 9px; min-height:28px;">
-              + Pasien / Ket
-            </button>
           </div>
 
           <form id="ambGiatForm" onsubmit="submitAmbGiat(event)">
@@ -345,21 +342,20 @@
               </div>
             </div>
 
-            <div id="ambGiatExtraWrap" class="hidden" style="padding:8px 0 2px; border-top:1px dashed var(--border); margin-bottom:4px;">
-              <div class="form-row-2">
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="ambPasien">Nama Pasien</label>
-                  <input type="text" id="ambPasien" placeholder="misal: Ibu Tikem">
-                </div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="ambAlamat">Alamat / Dusun</label>
-                  <input type="text" id="ambAlamat" placeholder="misal: Kragilan">
-                </div>
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambPasien">Nama Pasien (Opsional)</label>
+                <input type="text" id="ambPasien" placeholder="misal: Ibu Tikem">
               </div>
-              <div class="form-group" style="margin-bottom:6px;">
-                <label for="ambKet">Keterangan</label>
-                <input type="text" id="ambKet" placeholder="contoh: kontrol / terapi / pasca opname">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambAlamat">Alamat / Dusun (Opsional)</label>
+                <input type="text" id="ambAlamat" placeholder="misal: Kragilan">
               </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="ambKet">Keterangan (Opsional)</label>
+              <input type="text" id="ambKet" placeholder="contoh: kontrol / terapi / pasca opname">
             </div>
 
             <div class="form-group" style="margin-bottom:10px;">
@@ -1236,7 +1232,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261203z"></script>
-  <script src="app.js?v=20261203z"></script>
+  <script src="config.js?v=20261203aa"></script>
+  <script src="app.js?v=20261203aa"></script>
 </body>
 </html>

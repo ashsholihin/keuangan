@@ -3236,15 +3236,6 @@ function onAmbJenisChange(jenisGiat) {
   }
 }
 
-function toggleAmbExtra(forceOpen) {
-  var wrap = document.getElementById("ambGiatExtraWrap");
-  var btn = document.getElementById("btnToggleAmbExtra");
-  if (!wrap) return;
-  var open = typeof forceOpen === "boolean" ? forceOpen : wrap.classList.contains("hidden");
-  wrap.classList.toggle("hidden", !open);
-  if (btn) btn.textContent = open ? "Tutup Detail" : "+ Pasien / Ket";
-}
-
 function clearAmbGiatFoto() {
   state.ambGiatFotoBase64 = "";
   var el = document.getElementById("ambGiatFoto");
@@ -3295,7 +3286,6 @@ async function submitAmbGiat(e) {
     document.getElementById("ambAlamat").value = "";
     document.getElementById("ambKet").value = "";
     clearAmbGiatFoto();
-    toggleAmbExtra(false);
     await loadDashboard();
   } catch (err) {
     showToast(err.message);
