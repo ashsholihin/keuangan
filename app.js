@@ -3223,13 +3223,7 @@ function renderAmbSection() {
   renderAmbLog();
 }
 
-function pickAmbGiatType(btnEl, jenisGiat) {
-  document.querySelectorAll("#ambGiatChips .pos-chip").forEach(function(c) {
-    c.classList.remove("active");
-  });
-  btnEl.classList.add("active");
-  document.getElementById("ambJenisGiat").value = jenisGiat;
-
+function onAmbJenisChange(jenisGiat) {
   var isSos = jenisGiat === "Giat Sosial / Dakwah";
   var asalEl = document.getElementById("ambAsal");
   var ketEl = document.getElementById("ambKet");
@@ -3240,6 +3234,15 @@ function pickAmbGiatType(btnEl, jenisGiat) {
     if (asalEl && !asalEl.value) asalEl.value = "kec Eromoko";
     if (ketEl) ketEl.placeholder = "contoh: kontrol / terapi / drop / pasca opname";
   }
+}
+
+function toggleAmbExtra(forceOpen) {
+  var wrap = document.getElementById("ambGiatExtraWrap");
+  var btn = document.getElementById("btnToggleAmbExtra");
+  if (!wrap) return;
+  var open = typeof forceOpen === "boolean" ? forceOpen : wrap.classList.contains("hidden");
+  wrap.classList.toggle("hidden", !open);
+  if (btn) btn.textContent = open ? "Tutup Detail" : "+ Pasien / Ket";
 }
 
 function clearAmbGiatFoto() {
@@ -3292,6 +3295,7 @@ async function submitAmbGiat(e) {
     document.getElementById("ambAlamat").value = "";
     document.getElementById("ambKet").value = "";
     clearAmbGiatFoto();
+    toggleAmbExtra(false);
     await loadDashboard();
   } catch (err) {
     showToast(err.message);
@@ -3430,6 +3434,7 @@ function renderAmbLog() {
         "</span>";
     }
     pillsEl.innerHTML = pHtml;
+    pillsEl.classList.toggle("hidden", !pHtml);
   }
   renderAmbKmPanel(ym, stats.kmRec);
   listEl.innerHTML = buildAmbLogListHtml(stats.rows);

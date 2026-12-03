@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203x">
+  <link rel="stylesheet" href="style.css?v=20261203y">
 </head>
 <body>
 
@@ -308,25 +308,32 @@
       <!-- TAB AMBULANCE 1: LOG GIAT / PERJALANAN -->
       <section id="tabAmbGiat" class="tab-panel hidden">
         <div class="card" style="padding:12px;">
-          <div style="margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
             <strong style="font-size:14px;"><i class="fa-solid fa-truck-medical text-red"></i> Catat Giat Ambulance</strong>
-          </div>
-
-          <div class="pos-chip-row" id="ambGiatChips" style="margin-bottom:10px;">
-            <button type="button" class="pos-chip active" onclick="pickAmbGiatType(this, 'Antar Pasien')">Antar Pasien</button>
-            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Emergency')">Emergency</button>
-            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Rujuk')">Rujuk</button>
-            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Jemput Pasien')">Jemput Pasien</button>
-            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Mobilisasi')">Mobilisasi</button>
-            <button type="button" class="pos-chip" onclick="pickAmbGiatType(this, 'Giat Sosial / Dakwah')">Giat Sosial / Dakwah</button>
+            <button type="button" id="btnToggleAmbExtra" class="btn btn-outline btn-sm" onclick="toggleAmbExtra()" style="font-size:12px; padding:4px 9px; min-height:28px;">
+              + Pasien / Ket
+            </button>
           </div>
 
           <form id="ambGiatForm" onsubmit="submitAmbGiat(event)">
-            <input type="hidden" id="ambJenisGiat" value="Antar Pasien">
-            <div class="form-group" style="margin-bottom:8px;">
-              <label for="ambGiatTanggal">Tanggal</label>
-              <input type="date" id="ambGiatTanggal" required>
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambGiatTanggal">Tanggal</label>
+                <input type="date" id="ambGiatTanggal" required>
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambJenisGiat">Jenis Giat</label>
+                <select id="ambJenisGiat" onchange="onAmbJenisChange(this.value)">
+                  <option value="Antar Pasien">Antar Pasien</option>
+                  <option value="Emergency">Emergency</option>
+                  <option value="Rujuk">Rujuk</option>
+                  <option value="Jemput Pasien">Jemput Pasien</option>
+                  <option value="Mobilisasi">Mobilisasi</option>
+                  <option value="Giat Sosial / Dakwah">Giat Sosial / Dakwah</option>
+                </select>
+              </div>
             </div>
+
             <div class="form-row-2">
               <div class="form-group" style="margin-bottom:8px;">
                 <label for="ambAsal">Asal / Kec</label>
@@ -337,28 +344,33 @@
                 <input type="text" id="ambTujuan" required placeholder="misal: RSUD Wonogiri">
               </div>
             </div>
-            <div class="form-row-2">
-              <div class="form-group" style="margin-bottom:8px;">
-                <label for="ambPasien">Nama Pasien (Opsional)</label>
-                <input type="text" id="ambPasien" placeholder="misal: Ibu Tikem">
+
+            <div id="ambGiatExtraWrap" class="hidden" style="padding:8px 0 2px; border-top:1px dashed var(--border); margin-bottom:4px;">
+              <div class="form-row-2">
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label for="ambPasien">Nama Pasien</label>
+                  <input type="text" id="ambPasien" placeholder="misal: Ibu Tikem">
+                </div>
+                <div class="form-group" style="margin-bottom:8px;">
+                  <label for="ambAlamat">Alamat / Dusun</label>
+                  <input type="text" id="ambAlamat" placeholder="misal: Kragilan">
+                </div>
               </div>
-              <div class="form-group" style="margin-bottom:8px;">
-                <label for="ambAlamat">Alamat / Dusun (Opsional)</label>
-                <input type="text" id="ambAlamat" placeholder="misal: Kragilan">
+              <div class="form-group" style="margin-bottom:6px;">
+                <label for="ambKet">Keterangan</label>
+                <input type="text" id="ambKet" placeholder="contoh: kontrol / terapi / pasca opname">
               </div>
             </div>
-            <div class="form-group" style="margin-bottom:8px;">
-              <label for="ambKet">Keterangan (Opsional)</label>
-              <input type="text" id="ambKet" placeholder="contoh: kontrol / terapi / pasca opname">
-            </div>
+
             <div class="form-group" style="margin-bottom:10px;">
-              <label for="ambGiatFoto">Foto Dokumentasi (Opsional)</label>
+              <label for="ambGiatFoto">Foto (Opsional)</label>
               <input type="file" id="ambGiatFoto" accept="image/*" onchange="previewAmbGiatFoto(this)">
               <div id="ambGiatFotoPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
                 <img id="ambGiatFotoPreviewImg" alt="Preview foto giat" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
                 <button type="button" class="btn btn-outline btn-sm" onclick="clearAmbGiatFoto()">Hapus Foto</button>
               </div>
             </div>
+
             <button type="submit" class="btn btn-primary btn-block" id="btnAmbSaveGiat">
               <i class="fa-solid fa-save"></i> Simpan Giat
             </button>
@@ -376,7 +388,7 @@
             </div>
           </div>
 
-          <div id="ambGiatSummaryPills" class="amb-pill-wrap" style="margin-bottom:8px;"></div>
+          <div id="ambGiatSummaryPills" class="amb-pill-wrap hidden" style="margin-bottom:8px;"></div>
 
           <div class="amb-km-strip" id="ambKmStrip">
             <div>
@@ -1224,7 +1236,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261203x"></script>
-  <script src="app.js?v=20261203x"></script>
+  <script src="config.js?v=20261203y"></script>
+  <script src="app.js?v=20261203y"></script>
 </body>
 </html>
