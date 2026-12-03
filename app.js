@@ -3572,56 +3572,62 @@ function generateAmbWaText(monthInputId, outputId) {
   }
 }
 
+var AMB_CASH_CAT_OPTIONS = {
+  Pengeluaran: [
+    { label: "BBM Ambulance", cat: "BBM & Transport", hint: "Beli bensin / solar ambulance" },
+    { label: "Servis / Oli", cat: "Perawatan Kendaraan", hint: "Servis / ganti oli / ban" },
+    { label: "Tol & Parkir", cat: "BBM & Transport", hint: "Bayar tol / parkir RS" },
+    { label: "Alat Medis", cat: "Perlengkapan & Bahan", hint: "Beli oksigen / alat P3K" },
+    { label: "Konsumsi", cat: "Konsumsi & Kegiatan", hint: "Konsumsi giat / pengawalan" },
+    { label: "Lainnya", cat: "Lainnya", hint: "" }
+  ],
+  Pemasukan: [
+    { label: "Infaq Layanan", cat: "Layanan Ambulance", hint: "Infaq layanan dari keluarga pasien" },
+    { label: "Donasi Ambulance", cat: "Donasi / Infaq", hint: "Donasi tunai ambulance" }
+  ]
+};
+
 function setAmbCashMode(jenis) {
-  document.getElementById("ambCashJenis").value = jenis;
-  document.getElementById("ambOptKeluar").className = "jenis-opt" + (jenis === "Pengeluaran" ? " active-keluar" : "");
-  document.getElementById("ambOptMasuk").className = "jenis-opt" + (jenis === "Pemasukan" ? " active-masuk" : "");
+  var mode = jenis === "Pemasukan" ? "Pemasukan" : "Pengeluaran";
+  document.getElementById("ambCashJenis").value = mode;
+  document.getElementById("ambOptKeluar").className = "jenis-opt" + (mode === "Pengeluaran" ? " active-keluar" : "");
+  document.getElementById("ambOptMasuk").className = "jenis-opt" + (mode === "Pemasukan" ? " active-masuk" : "");
 
-  var expChips = document.getElementById("ambExpChips");
-  var masukChips = document.getElementById("ambMasukChips");
   var penWrap = document.getElementById("ambCashPenerimaWrap");
-  if (expChips) expChips.classList.toggle("hidden", jenis !== "Pengeluaran");
-  if (masukChips) masukChips.classList.toggle("hidden", jenis !== "Pemasukan");
-  if (penWrap) penWrap.classList.toggle("hidden", jenis !== "Pemasukan");
+  if (penWrap) penWrap.classList.toggle("hidden", mode !== "Pemasukan");
 
-  var ketEl = document.getElementById("ambCashKet");
+  var sel = document.getElementById("ambCashCatSelect");
+  var opts = AMB_CASH_CAT_OPTIONS[mode] || [];
+  if (sel) {
+    sel.innerHTML = opts.map(function(o) {
+      return '<option value="' + escapeHtml(o.label) + '">' + escapeHtml(o.label) + "</option>";
+    }).join("");
+    onAmbCashCatChange(sel, true);
+  }
+
   var btnEl = document.getElementById("btnAmbSaveCash");
-  if (jenis === "Pemasukan") {
-    var activeMasuk = document.querySelector("#ambMasukChips .pos-chip.active");
-    if (activeMasuk) activeMasuk.click();
-    else {
-      document.getElementById("ambCashKategori").value = "Layanan Ambulance";
-      if (ketEl) ketEl.placeholder = "contoh: Infaq layanan dari keluarga pasien";
-    }
-    if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pemasukan Tunai';
-  } else {
-    var activeChip = document.querySelector("#ambExpChips .pos-chip.active");
-    if (activeChip) activeChip.click();
-    if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pengeluaran';
+  if (btnEl) {
+    btnEl.innerHTML = mode === "Pemasukan"
+      ? '<i class="fa-solid fa-save"></i> Simpan Pemasukan Tunai'
+      : '<i class="fa-solid fa-save"></i> Simpan Pengeluaran';
   }
 }
 
-function pickAmbMasukCat(btnEl, cat, hintKet) {
-  document.querySelectorAll("#ambMasukChips .pos-chip").forEach(function(c) {
-    c.classList.remove("active");
-  });
-  btnEl.classList.add("active");
-  document.getElementById("ambCashKategori").value = cat;
-  var ketEl = document.getElementById("ambCashKet");
-  if (ketEl) ketEl.placeholder = hintKet ? ("contoh: " + hintKet) : "Tulis rincian pemasukan...";
-}
+function onAmbCashCatChange(selEl, skipFocus) {
+  var jenis = document.getElementById("ambCashJenis").value === "Pemasukan" ? "Pemasukan" : "Pengeluaran";
+  var opts = AMB_CASH_CAT_OPTIONS[jenis] || [];
+  var pickedLabel = selEl ? selEl.value : "";
+  var item = opts.find(function(o) { return o.label === pickedLabel; }) || opts[0];
+  if (!item) return;
 
-function pickAmbExpCat(btnEl, cat, hintKet, isCustom) {
-  document.querySelectorAll("#ambExpChips .pos-chip").forEach(function(c) {
-    c.classList.remove("active");
-  });
-  btnEl.classList.add("active");
-  document.getElementById("ambCashKategori").value = cat;
+  document.getElementById("ambCashKategori").value = item.cat;
   var ketEl = document.getElementById("ambCashKet");
-  var nomEl = document.getElementById("ambCashNominal");
-  if (ketEl) ketEl.placeholder = hintKet ? ("contoh: " + hintKet) : "Tulis rincian pengeluaran...";
-  if (isCustom && ketEl) ketEl.focus();
-  else if (nomEl) nomEl.focus();
+  if (ketEl) {
+    ketEl.placeholder = item.hint
+      ? ("contoh: " + item.hint)
+      : (jenis === "Pemasukan" ? "Tulis rincian pemasukan..." : "Tulis rincian pengeluaran...");
+    if (!skipFocus && item.label === "Lainnya") ketEl.focus();
+  }
 }
 
 function clearAmbBukti() {
