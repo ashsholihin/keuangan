@@ -3228,10 +3228,10 @@ function onAmbJenisChange(jenisGiat) {
   var asalEl = document.getElementById("ambAsal");
   var ketEl = document.getElementById("ambKet");
   if (isSos) {
-    if (asalEl && asalEl.value === "kec Eromoko") asalEl.value = "";
+    if (asalEl && /^kec\.?\s*eromoko$/i.test(asalEl.value.trim())) asalEl.value = "";
     if (ketEl) ketEl.placeholder = "contoh: Rapat kolaborasi / Pipanisasi";
   } else {
-    if (asalEl && !asalEl.value) asalEl.value = "kec Eromoko";
+    if (asalEl && !asalEl.value) asalEl.value = "Kec. Eromoko";
     if (ketEl) ketEl.placeholder = "contoh: kontrol / terapi / drop / pasca opname";
   }
 }
