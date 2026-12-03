@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203ag">
+  <link rel="stylesheet" href="style.css?v=20261203ah">
 </head>
 <body>
 
@@ -797,10 +797,13 @@
               <label for="sabFotoFile">Upload Foto Buku Kas SAB (Dibaca Otomatis AI &amp; Jadi Bukti Arsip)</label>
               <input type="file" id="sabFotoFile" accept="image/*" onchange="previewSabFoto(this)">
               <div id="sabFotoPreviewWrap" class="hidden" style="margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <img id="sabFotoPreviewImg" alt="Preview foto buku kas SAB" style="max-height:82px; border-radius:6px; border:1px solid var(--border);">
+                <img id="sabFotoPreviewImg" alt="Preview foto buku kas SAB" onclick="openSabFotoModal()" title="Ketuk untuk perbesar" style="max-height:82px; border-radius:6px; border:1px solid var(--border); cursor:pointer;">
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   <button type="button" class="btn btn-blue btn-sm" id="btnOcrSab" onclick="readSabFotoAuto()">
                     <i class="fa-solid fa-wand-magic-sparkles"></i> Baca Foto Otomatis
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="toggleSabStickyPhoto(true)">
+                    <i class="fa-solid fa-table-columns"></i> Tempel di Layar
                   </button>
                   <button type="button" class="btn btn-outline btn-sm" onclick="clearSabFoto()">Hapus Foto</button>
                 </div>
@@ -830,6 +833,22 @@
               </button>
               <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
             </div>
+          </div>
+        </div>
+
+        <div id="sabStickyPhotoBox" class="sticky-photo-dock hidden">
+          <div class="sticky-photo-bar">
+            <strong style="font-size:12.5px;"><i class="fa-solid fa-image text-blue"></i> Foto Buku Kas (Geser / Zoom)</strong>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="zoomSabStickyPhoto(-0.35)" title="Perkecil" style="min-height:28px; padding:2px 9px;">-</button>
+              <span id="sabStickyZoomLabel" style="font-size:11.5px; font-weight:700; min-width:38px; text-align:center;">100%</span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="zoomSabStickyPhoto(0.35)" title="Perbesar" style="min-height:28px; padding:2px 9px;">+</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="openSabFotoModal()" title="Layar Penuh" style="min-height:28px; padding:2px 9px;"><i class="fa-solid fa-expand"></i></button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleSabStickyPhoto(false)" title="Tutup panel foto" style="min-height:28px; padding:2px 9px;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+          </div>
+          <div class="sticky-photo-scroll">
+            <img id="sabStickyPhotoImg" alt="Foto Buku Kas SAB">
           </div>
         </div>
 
@@ -1336,7 +1355,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261203ag"></script>
-  <script src="app.js?v=20261203ag"></script>
+  <script src="config.js?v=20261203ah"></script>
+  <script src="app.js?v=20261203ah"></script>
 </body>
 </html>

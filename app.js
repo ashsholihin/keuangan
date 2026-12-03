@@ -2663,7 +2663,10 @@ function openMediaPreviewModal(url, title, subtitle) {
 
   if (titleEl) titleEl.textContent = title || "Preview Foto";
   if (subEl) subEl.textContent = subtitle || "";
-  if (driveLink) driveLink.href = url;
+  if (driveLink) {
+    driveLink.href = url;
+    driveLink.classList.toggle("hidden", String(url).indexOf("data:") === 0);
+  }
 
   body.innerHTML = '<div class="media-preview-loading"><i class="fa-solid fa-spinner fa-spin" style="font-size:20px;"></i><span>Memuat preview...</span></div>';
   modal.classList.remove("hidden");
@@ -3876,6 +3879,44 @@ function setImportMode(mode) {
   state.waParsedRows = [];
   var prevCard = document.getElementById("waPreviewCard");
   if (prevCard) prevCard.classList.add("hidden");
+  if (mode !== "sab") {
+    toggleSabStickyPhoto(false);
+  } else if (state.sabFotoBase64) {
+    toggleSabStickyPhoto(true);
+  }
+}
+
+var _sabZoomLevel = 1;
+
+function toggleSabStickyPhoto(show) {
+  var box = document.getElementById("sabStickyPhotoBox");
+  var img = document.getElementById("sabStickyPhotoImg");
+  if (!box) return;
+  if (!show || !state.sabFotoBase64) {
+    box.classList.add("hidden");
+    return;
+  }
+  _sabZoomLevel = 1;
+  if (img) {
+    img.src = state.sabFotoBase64;
+    img.style.width = "100%";
+  }
+  var lbl = document.getElementById("sabStickyZoomLabel");
+  if (lbl) lbl.textContent = "100%";
+  box.classList.remove("hidden");
+}
+
+function zoomSabStickyPhoto(delta) {
+  var img = document.getElementById("sabStickyPhotoImg");
+  var lbl = document.getElementById("sabStickyZoomLabel");
+  _sabZoomLevel = Math.min(3, Math.max(1, Number((_sabZoomLevel + delta).toFixed(2))));
+  if (img) img.style.width = Math.round(_sabZoomLevel * 100) + "%";
+  if (lbl) lbl.textContent = Math.round(_sabZoomLevel * 100) + "%";
+}
+
+function openSabFotoModal() {
+  if (!state.sabFotoBase64) return;
+  openMediaPreviewModal(state.sabFotoBase64, "Foto Buku Kas SAB", "Periksa & cocokkan angka di buku kas");
 }
 
 function setSabOcrStatus(msg, tone) {
@@ -3903,6 +3944,7 @@ function clearSabFoto() {
   var wrap = document.getElementById("sabFotoPreviewWrap");
   if (el) el.value = "";
   if (wrap) wrap.classList.add("hidden");
+  toggleSabStickyPhoto(false);
   setSabOcrStatus("", "");
 }
 
@@ -3920,6 +3962,7 @@ function previewSabFoto(input) {
     var wrap = document.getElementById("sabFotoPreviewWrap");
     if (img) img.src = dataUrl;
     if (wrap) wrap.classList.remove("hidden");
+    toggleSabStickyPhoto(true);
     readSabFotoAuto();
   }, { maxW: 1600, quality: 0.86 });
 }
