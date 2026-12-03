@@ -454,6 +454,19 @@ th {
   margin-bottom: 10px;
 }
 
+.amb-mini-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media screen and (max-width: 768px) {
+  .amb-mini-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .depot-mini-card {
   background: var(--surface);
   border: 1px solid var(--border);

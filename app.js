@@ -2555,27 +2555,30 @@ function renderAmbSection() {
   var mFilter = document.getElementById("ambFilterMonth");
   if (mFilter && !mFilter.value) mFilter.value = currentMonthISO();
 
-  // Hitung ringkasan bar mini Ambulance (giat bulan ini, keluar bulan ini, kas tunai ambulance)
+  // Hitung ringkasan bar mini Ambulance (giat bulan ini, pemasukan, pengeluaran, total saldo)
   var curYm = currentMonthISO();
   var giatMonth = state.logAmbulance.filter(function(g) { return String(g.tanggal).slice(0, 7) === curYm; }).length;
+  var masukMonth = 0;
   var keluarMonth = 0;
   state.transaksi.forEach(function(t) {
-    if (t.status !== "Ditolak" && t.unit === "Ambulance" && t.jenis === "Pengeluaran" && String(t.tanggal).slice(0, 7) === curYm) {
-      keluarMonth += Number(t.nominal || 0);
+    if (t.status !== "Ditolak" && t.unit === "Ambulance" && String(t.tanggal).slice(0, 7) === curYm) {
+      var nom = Number(t.nominal || 0);
+      if (t.jenis === "Pemasukan") masukMonth += nom;
+      else if (t.jenis === "Pengeluaran") keluarMonth += nom;
     }
   });
 
-  var kasAmb = 0;
-  var domAmb = state.dompet.find(function(d) { return d.nama_dompet === "Kas Tunai Ambulance"; });
-  if (domAmb) {
-    kasAmb = Number(domAmb.saldo_awal || 0);
+  var totalSaldoAmb = 0;
+  state.dompet.forEach(function(d) {
+    var bal = Number(d.saldo_awal || 0);
     state.transaksi.forEach(function(t) {
       if (t.status === "Ditolak") return;
       var nom = Number(t.nominal || 0);
-      if (t.dompet_tujuan === "Kas Tunai Ambulance") kasAmb += nom;
-      if (t.dompet_sumber === "Kas Tunai Ambulance") kasAmb -= nom;
+      if (t.dompet_tujuan === d.nama_dompet) bal += nom;
+      if (t.dompet_sumber === d.nama_dompet) bal -= nom;
     });
-  }
+    totalSaldoAmb += bal;
+  });
 
   var ambBar = document.getElementById("ambSummaryCards");
   if (ambBar) {
@@ -2585,12 +2588,16 @@ function renderAmbSection() {
         '<div class="depot-mini-val text-blue">' + giatMonth + "x</div>" +
       "</div>" +
       '<div class="depot-mini-card">' +
-        '<div class="depot-mini-label">Keluar Bulan Ini</div>' +
+        '<div class="depot-mini-label">Pemasukan</div>' +
+        '<div class="depot-mini-val text-green">' + formatRp(masukMonth) + "</div>" +
+      "</div>" +
+      '<div class="depot-mini-card">' +
+        '<div class="depot-mini-label">Pengeluaran</div>' +
         '<div class="depot-mini-val text-red">' + formatRp(keluarMonth) + "</div>" +
       "</div>" +
       '<div class="depot-mini-card">' +
-        '<div class="depot-mini-label">Kas Tunai</div>' +
-        '<div class="depot-mini-val ' + (kasAmb >= 0 ? "text-green" : "text-red") + '">' + formatRp(kasAmb) + "</div>" +
+        '<div class="depot-mini-label">Saldo</div>' +
+        '<div class="depot-mini-val ' + (totalSaldoAmb >= 0 ? "text-blue" : "text-red") + '">' + formatRp(totalSaldoAmb) + "</div>" +
       "</div>";
   }
 
