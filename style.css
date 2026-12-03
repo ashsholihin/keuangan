@@ -604,8 +604,8 @@ th {
 
 .ringkasan-filter-bar {
   display: grid;
-  grid-template-columns: 110px 1fr auto;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
   align-items: end;
 }
 
@@ -991,8 +991,8 @@ th {
   }
 
   .ringkasan-filter-bar {
-    grid-template-columns: 88px 1fr auto;
-    gap: 6px;
+    grid-template-columns: 110px 1fr;
+    gap: 8px;
   }
 
   .ringkasan-filter-bar select,

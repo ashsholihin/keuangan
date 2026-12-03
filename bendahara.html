@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203am">
+  <link rel="stylesheet" href="style.css?v=20261203an">
 </head>
 <body>
 
@@ -514,9 +514,6 @@
                 <option value="12">Desember</option>
               </select>
             </div>
-            <button type="button" class="btn btn-dark btn-sm" onclick="printRingkasanA4()" title="Preview & Cetak Ringkasan A4">
-              <i class="fa-solid fa-print"></i> Cetak
-            </button>
           </div>
         </div>
 
@@ -556,6 +553,12 @@
             <h2 class="card-title"><i class="fa-solid fa-chart-simple text-blue"></i> Rincian Pos Masuk &amp; Biaya</h2>
           </div>
           <div id="categorySummaryWrap"></div>
+        </div>
+
+        <div class="no-print" style="margin-top:4px;">
+          <button type="button" class="btn btn-outline btn-block" onclick="printRingkasanA4()" title="Preview &amp; Cetak Ringkasan A4">
+            <i class="fa-solid fa-print"></i> Cetak Ringkasan (PDF A4)
+          </button>
         </div>
       </section>
 
@@ -1347,7 +1350,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "bendahara";</script>
-  <script src="config.js?v=20261203am"></script>
-  <script src="app.js?v=20261203am"></script>
+  <script src="config.js?v=20261203an"></script>
+  <script src="app.js?v=20261203an"></script>
 </body>
 </html>
