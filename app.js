@@ -45,7 +45,6 @@ var state = {
   depotExpBuktiBase64: "",
   depotKasLaci: 0,
   ambCashBuktiBase64: "",
-  ambImportRows: [],
   importMode: "wa",
   laporanView: "keuangan",
   initialTabSelected: false
@@ -177,9 +176,9 @@ function applyAppModeBranding() {
     if (userInput) userInput.placeholder = "username: bendahara";
   } else if (mode === "ambulance") {
     if (badge) badge.innerHTML = '<i class="fa-solid fa-truck-medical"></i> Layanan Kesehatan';
-    if (title) title.textContent = "Kas Ambulance";
+    if (title) title.textContent = "Ambulance Ash Shalihin";
     if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab Ambulance";
-    if (appTitle) appTitle.textContent = "Kas Ambulance";
+    if (appTitle) appTitle.textContent = "Ambulance Ash Shalihin";
     if (userInput) userInput.placeholder = "username: ambulance";
   } else if (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN && appTitle) {
     appTitle.textContent = window.YAYASAN_CONFIG.NAMA_YAYASAN;
@@ -2556,9 +2555,6 @@ function renderAmbSection() {
   var mFilter = document.getElementById("ambFilterMonth");
   if (mFilter && !mFilter.value) mFilter.value = currentMonthISO();
 
-  var yImport = document.getElementById("ambImportYear");
-  if (yImport && !yImport.value) yImport.value = todayISO().slice(0, 4);
-
   // Hitung ringkasan bar mini Ambulance (giat bulan ini, keluar bulan ini, kas tunai ambulance)
   var curYm = currentMonthISO();
   var giatMonth = state.logAmbulance.filter(function(g) { return String(g.tanggal).slice(0, 7) === curYm; }).length;
@@ -2870,141 +2866,6 @@ function setLaporanView(view) {
   if (cardKeu) cardKeu.classList.toggle("hidden", view !== "keuangan");
   if (cardAmb) cardAmb.classList.toggle("hidden", view !== "ambulance");
   if (view === "ambulance") renderBendAmbLog();
-}
-
-function toggleAmbImportBox() {
-  var wrap = document.getElementById("ambImportWrap");
-  if (wrap) wrap.classList.toggle("hidden");
-}
-
-function parseAmbWaLog() {
-  var text = document.getElementById("ambImportText").value || "";
-  if (!text.trim()) {
-    showToast("Tempel dulu teks catatan WA Ambulance.");
-    return;
-  }
-  var defaultYear = Number(document.getElementById("ambImportYear").value || todayISO().slice(0, 4));
-  var monthMap = {
-    januari: 1, jan: 1, februari: 2, feb: 2, pebruari: 2, maret: 3, mar: 3,
-    april: 4, apr: 4, mei: 5, juni: 6, jun: 6, juli: 7, jul: 7,
-    agustus: 8, agust: 8, ags: 8, agu: 8, september: 9, sep: 9, sept: 9,
-    oktober: 10, okt: 10, oct: 10, november: 11, nov: 11, nopember: 11, nop: 11,
-    desember: 12, des: 12, dec: 12
-  };
-
-  var curDate = todayISO();
-  var lines = text.split(/\r?\n/);
-  var parsed = [];
-
-  for (var i = 0; i < lines.length; i++) {
-    var line = lines[i].trim();
-    if (!line) continue;
-
-    // Header tanggal, contoh: "3 okt" atau "14 okt 2026"
-    var dm = line.match(/^(\d{1,2})\s+([a-zA-Z]+)(?:\s+(\d{4}))?$/);
-    if (dm && monthMap[dm[2].toLowerCase()]) {
-      var mNum = monthMap[dm[2].toLowerCase()];
-      var yNum = dm[3] ? Number(dm[3]) : defaultYear;
-      curDate = yNum + "-" + String(mNum).padStart(2, "0") + "-" + String(Number(dm[1])).padStart(2, "0");
-      continue;
-    }
-
-    // Sub-baris nama pasien untuk nomor sebelumnya (misal "- Sasa Gambirmanis")
-    if (/^[\-\•]\s+/.test(line) && parsed.length) {
-      var extraP = line.replace(/^[\-\•]\s+/, "").trim();
-      var prev = parsed[parsed.length - 1];
-      prev.pasien = prev.pasien ? (prev.pasien + ", " + extraP) : extraP;
-      continue;
-    }
-
-    // Baris giat bernomor: "1. Antar PASIEN kontrol dari ... menuju ... an ..."
-    var itemM = line.match(/^\d+\.\s+(.+)$/);
-    if (!itemM) continue;
-    var raw = itemM[1].trim();
-
-    var jenisGiat = "Antar Pasien";
-    if (/emergency|drop|jatuh/i.test(raw)) jenisGiat = "Emergency";
-    else if (/^rujuk|\brujuk\b/i.test(raw)) jenisGiat = "Rujuk";
-    else if (/jemput/i.test(raw)) jenisGiat = "Jemput Pasien";
-    else if (/mobilisasi/i.test(raw)) jenisGiat = "Mobilisasi";
-    else if (/giat\s*(dakwah|sosial)|rapat|pipanisasi/i.test(raw)) jenisGiat = "Giat Sosial / Dakwah";
-
-    var asal = "", tujuan = "", pasien = "", alamat = "", ket = "";
-    var routeM = raw.match(/\bdari\s+(.+?)\s+menuju\s+(.+?)(?:\s+(?:an|a\.n\.?|qn)\b\s*(.*))?$/i);
-    if (routeM) {
-      asal = routeM[1].trim();
-      tujuan = routeM[2].trim();
-      var anRest = (routeM[3] || "").trim();
-      if (anRest) {
-        var tokens = anRest.split(/\s+/);
-        if (tokens.length >= 2) {
-          alamat = tokens[tokens.length - 1];
-          pasien = tokens.slice(0, tokens.length - 1).join(" ");
-        } else {
-          pasien = anRest;
-        }
-      }
-      var prefixRaw = raw.slice(0, routeM.index).trim();
-      var ketClean = prefixRaw.replace(/^(?:antar|emergency\s*respon|rujuk|mobilisasi|jemput)\s*(?:(?:\d+\s+)?pasien)?/i, "").trim();
-      if (ketClean) ket = ketClean;
-    } else {
-      tujuan = raw;
-    }
-
-    parsed.push({
-      tanggal: curDate,
-      jenis_giat: jenisGiat,
-      asal: asal,
-      tujuan: tujuan,
-      pasien: pasien,
-      alamat: alamat,
-      keterangan: ket
-    });
-  }
-
-  state.ambImportRows = parsed;
-  var prevWrap = document.getElementById("ambImportPreviewWrap");
-  var prevList = document.getElementById("ambImportPreviewList");
-  var cntEl = document.getElementById("ambImportCount");
-  if (!parsed.length) {
-    if (prevWrap) prevWrap.classList.add("hidden");
-    showToast("Tidak ada baris giat bernomor yang terbaca.");
-    return;
-  }
-  if (cntEl) cntEl.textContent = parsed.length;
-  if (prevWrap) prevWrap.classList.remove("hidden");
-  if (prevList) {
-    prevList.innerHTML = parsed.map(function(g, idx) {
-      return '<div style="font-size:12px; padding:6px 8px; background:#fff; border:1px solid var(--border); border-radius:6px; margin-bottom:4px;">' +
-        '<strong>' + (idx + 1) + '. ' + escapeHtml(formatTanggalIndo(g.tanggal)) + ' [' + escapeHtml(g.jenis_giat) + ']</strong><br>' +
-        escapeHtml((g.asal ? g.asal + " -> " : "") + g.tujuan) +
-        (g.pasien ? " &middot; a.n. " + escapeHtml(g.pasien + (g.alamat ? " (" + g.alamat + ")" : "")) : "") +
-        (g.keterangan ? " &middot; <em>" + escapeHtml(g.keterangan) + "</em>" : "") +
-      "</div>";
-    }).join("");
-  }
-  showToast("Berhasil membaca " + parsed.length + " giat.");
-}
-
-async function submitAmbBatch() {
-  if (!state.ambImportRows.length) return;
-  var btn = document.getElementById("btnSaveAmbBatch");
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
-  try {
-    var res = await apiCall("addBatchLogAmbulance", { items: state.ambImportRows });
-    showToast("Berhasil menyimpan " + res.count + " giat Ambulance!");
-    state.ambImportRows = [];
-    document.getElementById("ambImportText").value = "";
-    document.getElementById("ambImportPreviewWrap").classList.add("hidden");
-    document.getElementById("ambImportWrap").classList.add("hidden");
-    await loadDashboard();
-  } catch (err) {
-    showToast(err.message);
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Semua Giat ke Sheets';
-  }
 }
 
 function generateAmbWaText(monthInputId, outputId) {

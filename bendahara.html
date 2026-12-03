@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203j">
+  <link rel="stylesheet" href="style.css?v=20261203k">
 </head>
 <body>
 
@@ -306,36 +306,8 @@
       <!-- TAB AMBULANCE 1: LOG GIAT / PERJALANAN -->
       <section id="tabAmbGiat" class="tab-panel hidden">
         <div class="card" style="padding:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+          <div style="margin-bottom:8px;">
             <strong style="font-size:14px;"><i class="fa-solid fa-truck-medical text-red"></i> Catat Giat Ambulance</strong>
-            <button type="button" class="btn btn-outline btn-sm" onclick="toggleAmbImportBox()">
-              <i class="fa-brands fa-whatsapp text-green"></i> Import WA
-            </button>
-          </div>
-
-          <div id="ambImportWrap" class="hidden" style="margin-bottom:12px; padding:10px; background:#f8fafc; border:1px dashed var(--border); border-radius:10px;">
-            <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">
-              Tempel daftar catatan WA (misal format <code>3 okt / 1. Antar PASIEN ...</code>) untuk langsung masuk ke log giat.
-            </div>
-            <div class="form-row-2" style="margin-bottom:6px;">
-              <div>
-                <label for="ambImportYear" style="font-size:11.5px; font-weight:600; color:var(--muted);">Tahun Catatan</label>
-                <input type="number" id="ambImportYear" min="2020" max="2099">
-              </div>
-              <div style="display:flex; align-items:flex-end;">
-                <button type="button" class="btn btn-dark btn-sm btn-block" onclick="parseAmbWaLog()">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Log WA
-                </button>
-              </div>
-            </div>
-            <textarea id="ambImportText" rows="5" placeholder="Tempel teks daftar perjalanan Ambulance di sini..."></textarea>
-            <div id="ambImportPreviewWrap" class="hidden" style="margin-top:8px;">
-              <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Terbaca <span id="ambImportCount">0</span> giat:</div>
-              <div id="ambImportPreviewList" style="max-height:220px; overflow-y:auto; margin-bottom:8px;"></div>
-              <button type="button" class="btn btn-primary btn-sm btn-block" id="btnSaveAmbBatch" onclick="submitAmbBatch()">
-                <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Semua Giat ke Sheets
-              </button>
-            </div>
           </div>
 
           <div class="pos-chip-row" id="ambGiatChips" style="margin-bottom:10px;">
@@ -1048,7 +1020,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "bendahara";</script>
-  <script src="config.js?v=20261203j"></script>
-  <script src="app.js?v=20261203j"></script>
+  <script src="config.js?v=20261203k"></script>
+  <script src="app.js?v=20261203k"></script>
 </body>
 </html>
