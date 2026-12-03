@@ -3227,6 +3227,45 @@ function loadPdfJsLib() {
   });
 }
 
+function detectBsiColumnsFromItems(items) {
+  var descHeaders = items.filter(function(it) { return /^deskripsi$/i.test(it.str); });
+  if (!descHeaders.length) return null;
+  var headerY = descHeaders[0].y;
+  var rowItems = items.filter(function(it) { return Math.abs(it.y - headerY) <= 8; })
+    .sort(function(a, b) { return a.x - b.x; });
+
+  var defs = [
+    { key: "no", re: /^no$/i },
+    { key: "waktu", re: /^waktu/i },
+    { key: "ref", re: /referensi/i },
+    { key: "pengirim", re: /nama\s*pengirim/i },
+    { key: "bankPengirim", re: /bank\s*pengirim/i },
+    { key: "penerima", re: /nama\s*penerima/i },
+    { key: "bankPenerima", re: /bank\s*penerima/i },
+    { key: "deskripsi", re: /^deskripsi$/i },
+    { key: "debet", re: /^debet$/i },
+    { key: "kredit", re: /^kredit$/i },
+    { key: "saldo", re: /^saldo/i },
+    { key: "kode", re: /^kode$/i }
+  ];
+
+  var cols = [];
+  defs.forEach(function(d) {
+    var hit = rowItems.find(function(it) { return d.re.test(it.str); });
+    if (hit) cols.push({ key: d.key, x: hit.x });
+  });
+  cols.sort(function(a, b) { return a.x - b.x; });
+  return cols.length >= 6 ? cols : null;
+}
+
+function getBsiColKey(x, cols) {
+  var chosen = cols[0].key;
+  for (var i = 0; i < cols.length; i++) {
+    if (x >= cols[i].x - 6) chosen = cols[i].key;
+  }
+  return chosen;
+}
+
 async function handleBsiPdfUpload(input) {
   var file = input.files && input.files[0];
   if (!file) return;
@@ -3235,27 +3274,79 @@ async function handleBsiPdfUpload(input) {
     var pdfjs = await loadPdfJsLib();
     var buf = await file.arrayBuffer();
     var pdf = await pdfjs.getDocument({ data: buf }).promise;
-    var allLines = [];
+    var structuredLines = [];
+    var rawLines = [];
+    var cols = null;
 
     for (var p = 1; p <= pdf.numPages; p++) {
       var page = await pdf.getPage(p);
       var tc = await page.getTextContent();
+      var items = tc.items.map(function(item) {
+        return {
+          x: item.transform[4],
+          y: item.transform[5],
+          str: String(item.str || "").trim()
+        };
+      }).filter(function(it) { return it.str; });
+
+      if (!cols) cols = detectBsiColumnsFromItems(items);
+
+      if (cols) {
+        var waktuCol = cols.find(function(c) { return c.key === "waktu"; });
+        var maxDateX = waktuCol ? waktuCol.x + 80 : 160;
+        var dateAnchors = items.filter(function(it) {
+          return /^\d{2}-\d{2}-\d{4}$/.test(it.str) && it.x <= maxDateX;
+        }).sort(function(a, b) { return b.y - a.y; });
+
+        for (var i = 0; i < dateAnchors.length; i++) {
+          var topY = dateAnchors[i].y + 6;
+          var botY = (i + 1 < dateAnchors.length) ? (dateAnchors[i + 1].y + 6) : -99999;
+          var rowItems = items.filter(function(it) { return it.y <= topY && it.y > botY; });
+
+          var buckets = {};
+          rowItems.forEach(function(it) {
+            var ck = getBsiColKey(it.x, cols);
+            if (!buckets[ck]) buckets[ck] = [];
+            buckets[ck].push(it);
+          });
+
+          var getCell = function(key) {
+            if (!buckets[key]) return "";
+            return buckets[key].sort(function(a, b) {
+              if (Math.abs(b.y - a.y) > 2) return b.y - a.y;
+              return a.x - b.x;
+            }).map(function(it) { return it.str; }).join(" ").replace(/\s+/g, " ").trim();
+          };
+
+          var debVal = parseBankDecimalAmount(getCell("debet"));
+          var kreVal = parseBankDecimalAmount(getCell("kredit"));
+          var amtPart = debVal > 0 ? ("DEBET " + debVal) : ("KREDIT " + kreVal);
+          var pengirimStr = getCell("pengirim");
+          var bankStr = getCell("bankPengirim");
+          var senderPart = pengirimStr + (bankStr ? " (" + bankStr + ")" : "");
+          structuredLines.push([
+            dateAnchors[i].str,
+            amtPart,
+            senderPart.trim(),
+            getCell("deskripsi"),
+            "[" + getCell("kode") + "]"
+          ].join(" | "));
+        }
+      }
+
+      // Fallback raw line reconstruction jika header tabel berbeda
       var rowsByY = {};
-      tc.items.forEach(function(item) {
-        var str = String(item.str || "").trim();
-        if (!str) return;
-        var yKey = Math.round(item.transform[5] / 3) * 3;
+      items.forEach(function(item) {
+        var yKey = Math.round(item.y / 3) * 3;
         if (!rowsByY[yKey]) rowsByY[yKey] = [];
-        rowsByY[yKey].push({ x: item.transform[4], str: str });
+        rowsByY[yKey].push(item);
       });
-      var yKeys = Object.keys(rowsByY).map(Number).sort(function(a, b) { return b - a; });
-      yKeys.forEach(function(yk) {
-        var lineStr = rowsByY[yk].sort(function(a, b) { return a.x - b.x; }).map(function(it) { return it.str; }).join(" ");
-        allLines.push(lineStr);
+      Object.keys(rowsByY).map(Number).sort(function(a, b) { return b - a; }).forEach(function(yk) {
+        rawLines.push(rowsByY[yk].sort(function(a, b) { return a.x - b.x; }).map(function(it) { return it.str; }).join(" "));
       });
     }
 
-    var textOut = allLines.join("\n");
+    var textOut = structuredLines.length ? structuredLines.join("\n") : rawLines.join("\n");
     var ta = document.getElementById("bsiImportText");
     if (ta) ta.value = textOut;
     parseBsiMutation();
@@ -3278,6 +3369,69 @@ function parseBankDecimalAmount(token) {
   return parseRupiahText(clean);
 }
 
+function classifyBsiRow(isoDate, isDebit, nominal, senderName, bankSrc, descRaw, txCode, ctx) {
+  var jenis = isDebit ? "Pengeluaran" : "Pemasukan";
+  var kategori = isDebit ? "Lainnya" : "Donasi / Infaq";
+  var penerima = "";
+  var keterangan = "";
+  var domSumber = isDebit ? ctx.bsiDompet : "";
+  var domTujuan = isDebit ? "" : ctx.bsiDompet;
+  var body = String(descRaw || "").trim();
+
+  if (/biaya\s*administrasi/i.test(body)) {
+    if (!isDebit && txCode === "962" && ctx.skipAdminRev) return null;
+    if (isDebit) {
+      jenis = "Pengeluaran";
+      kategori = "Lainnya";
+      keterangan = "Biaya Administrasi Bank BSI";
+    } else {
+      jenis = "Pemasukan";
+      kategori = "Lainnya";
+      keterangan = "Koreksi Biaya Administrasi Bank BSI";
+    }
+  } else if (/bagi\s*hasil|bonus/i.test(body)) {
+    if (!ctx.includeBonus) return null;
+    jenis = "Pemasukan";
+    kategori = "Lainnya";
+    keterangan = "Bagi Hasil / Bonus Bank BSI";
+  } else if (isDebit && /trf\s*ke\s*-/i.test(body)) {
+    jenis = "Mutasi";
+    kategori = "Transfer Antar Rekening";
+    domSumber = ctx.bsiDompet;
+    domTujuan = ctx.mutasiTarget;
+    var trfKeIdx = body.search(/(?:op\s*ambulance\s*-\s*)?trf\s*ke\s*-/i);
+    keterangan = trfKeIdx !== -1 ? body.slice(trfKeIdx).trim() : body;
+  } else if (!isDebit) {
+    var bifastM = body.match(/BIFAST\s*-\s*TRF\s*Dari\s*-\s*([^-]+?)\s*-\s*(.+)$/i);
+    var trfDariM = body.match(/TRF\s*Dari\s*-\s*(\d+)\s*-\s*(.+)$/i);
+    if (bifastM) {
+      penerima = senderName || bifastM[2].trim();
+      keterangan = "Transfer via " + (bankSrc || bifastM[1].trim());
+    } else if (trfDariM) {
+      penerima = senderName || trfDariM[2].trim();
+      keterangan = "Transfer via " + (bankSrc || trfDariM[1].trim());
+    } else {
+      penerima = senderName || "";
+      keterangan = (bankSrc ? bankSrc + " - " : "") + body.slice(0, 80);
+    }
+  } else {
+    kategori = guessExpenseCategory(body);
+    keterangan = body.slice(0, 100);
+  }
+
+  return {
+    tanggal: isoDate,
+    jenis: jenis,
+    unit: ctx.bsiUnit,
+    kategori: kategori,
+    dompet_sumber: domSumber,
+    dompet_tujuan: domTujuan,
+    nominal: nominal,
+    penerima: penerima,
+    keterangan: keterangan
+  };
+}
+
 function parseBsiMutation() {
   var rawText = document.getElementById("bsiImportText") ? document.getElementById("bsiImportText").value : "";
   if (!rawText.trim()) {
@@ -3285,98 +3439,76 @@ function parseBsiMutation() {
     return;
   }
 
-  var bsiDompet = document.getElementById("bsiDompet") ? document.getElementById("bsiDompet").value : "Rekening Kesehatan";
-  var bsiUnit = document.getElementById("bsiUnit") ? document.getElementById("bsiUnit").value : "Ambulance";
-  var mutasiTarget = document.getElementById("bsiMutasiTarget") ? document.getElementById("bsiMutasiTarget").value : "Rekening Yayasan";
-  var skipAdminRev = document.getElementById("bsiSkipAdminReversal") && document.getElementById("bsiSkipAdminReversal").checked;
-  var includeBonus = !document.getElementById("bsiIncludeBonus") || document.getElementById("bsiIncludeBonus").checked;
-
-  // Gabung teks per baris transaksi berdasarkan pola "No DD-MM-YYYY" atau "DD-MM-YYYY HH.MM"
-  var normalized = rawText.replace(/\r?\n/g, " ").replace(/\s+/g, " ");
-  var chunks = normalized.split(/(?=(?:\b\d+\s+)?\b\d{2}-\d{2}-\d{4}\s+\d{2}\.\d{2}\b)/);
+  var ctx = {
+    bsiDompet: document.getElementById("bsiDompet") ? document.getElementById("bsiDompet").value : "Rekening Kesehatan",
+    bsiUnit: document.getElementById("bsiUnit") ? document.getElementById("bsiUnit").value : "Ambulance",
+    mutasiTarget: document.getElementById("bsiMutasiTarget") ? document.getElementById("bsiMutasiTarget").value : "Rekening Yayasan",
+    skipAdminRev: document.getElementById("bsiSkipAdminReversal") && document.getElementById("bsiSkipAdminReversal").checked,
+    includeBonus: !document.getElementById("bsiIncludeBonus") || document.getElementById("bsiIncludeBonus").checked
+  };
 
   var parsed = [];
-  chunks.forEach(function(chunk) {
-    chunk = chunk.trim();
-    var dm = chunk.match(/^(?:\d+\s+)?(\d{2})-(\d{2})-(\d{4})\s+\d{2}\.\d{2}\b([\s\S]*)$/);
-    if (!dm) return;
 
-    var isoDate = dm[3] + "-" + dm[2] + "-" + dm[1];
-    var rest = dm[4].trim();
-
-    // Cari pasangan Nominal[-]? + Saldo Riil + Kode di ujung baris transaksi
-    var numMatches = rest.match(/\d[\d.,]*\.\d{2}-?|\d[\d.,]*,\d{2}-?/g);
-    if (!numMatches || numMatches.length < 2) return;
-
-    var amtToken = numMatches[numMatches.length - 2];
-    var isDebit = /-$/.test(amtToken);
-    var nominal = parseBankDecimalAmount(amtToken);
-    if (!nominal || nominal <= 0) return;
-
-    var tailCodeMatch = rest.match(/\b(\d{3})\s*$/);
-    var txCode = tailCodeMatch ? tailCodeMatch[1] : "";
-
-    var bodyDesc = rest.slice(0, rest.lastIndexOf(amtToken)).trim();
-    var jenis = isDebit ? "Pengeluaran" : "Pemasukan";
-    var kategori = isDebit ? "Lainnya" : "Donasi / Infaq";
-    var penerima = "";
-    var keterangan = "";
-    var domSumber = isDebit ? bsiDompet : "";
-    var domTujuan = isDebit ? "" : bsiDompet;
-
-    if (/biaya\s*administrasi/i.test(bodyDesc)) {
-      if (!isDebit && txCode === "962" && skipAdminRev) return;
-      if (isDebit) {
-        jenis = "Pengeluaran";
-        kategori = "Lainnya";
-        keterangan = "Biaya Administrasi Bank BSI";
-      } else {
-        jenis = "Pemasukan";
-        kategori = "Lainnya";
-        keterangan = "Koreksi Biaya Administrasi Bank BSI";
-      }
-    } else if (/bagi\s*hasil|bonus/i.test(bodyDesc)) {
-      if (!includeBonus) return;
-      jenis = "Pemasukan";
-      kategori = "Lainnya";
-      keterangan = "Bagi Hasil / Bonus Bank BSI";
-    } else if (isDebit && /trf\s*ke\s*-/i.test(bodyDesc)) {
-      jenis = "Mutasi";
-      kategori = "Transfer Antar Rekening";
-      domSumber = bsiDompet;
-      domTujuan = mutasiTarget;
-      var trfKeIdx = bodyDesc.search(/(?:op\s*ambulance\s*-\s*)?trf\s*ke\s*-/i);
-      keterangan = trfKeIdx !== -1 ? bodyDesc.slice(trfKeIdx).trim() : bodyDesc;
-    } else if (!isDebit) {
-      var bifastM = bodyDesc.match(/BIFAST\s*-\s*TRF\s*Dari\s*-\s*([^-]+?)\s*-\s*([A-Z0-9\s.'",]+)$/i);
-      var trfDariM = bodyDesc.match(/TRF\s*Dari\s*-\s*(\d+)\s*-\s*([A-Z0-9\s.'",]+)$/i);
-      if (bifastM) {
-        var bankSrc = bifastM[1].trim();
-        penerima = bifastM[2].trim();
-        keterangan = "Transfer via " + bankSrc;
-      } else if (trfDariM) {
-        penerima = trfDariM[2].trim();
-        keterangan = "Transfer Masuk (" + trfDariM[1].trim() + ")";
-      } else {
-        keterangan = bodyDesc.slice(0, 80);
-      }
-    } else {
-      kategori = guessExpenseCategory(bodyDesc);
-      keterangan = bodyDesc.slice(0, 100);
-    }
-
-    parsed.push({
-      tanggal: isoDate,
-      jenis: jenis,
-      unit: bsiUnit,
-      kategori: kategori,
-      dompet_sumber: domSumber,
-      dompet_tujuan: domTujuan,
-      nominal: nominal,
-      penerima: penerima,
-      keterangan: keterangan
-    });
+  // Mode 1: Format baris terstruktur hasil ekstraksi kolom PDF ("DD-MM-YYYY | KREDIT/DEBET 100000 | NAMA (BANK) | DESKRIPSI | [KODE]")
+  var lines = rawText.split(/\r?\n/);
+  var isStructured = lines.some(function(l) {
+    return /^\d{2}-\d{2}-\d{4}\s*\|\s*(?:DEBET|KREDIT)\s+/i.test(l.trim());
   });
+
+  if (isStructured) {
+    lines.forEach(function(l) {
+      var m = l.trim().match(/^(\d{2})-(\d{2})-(\d{4})\s*\|\s*(DEBET|KREDIT)\s+([\d.,]+)\s*\|\s*([^|]*)\|\s*([^|]*)\|\s*\[?(\d{0,3})\]?/i);
+      if (!m) return;
+      var isoDate = m[3] + "-" + m[2] + "-" + m[1];
+      var isDebit = m[4].toUpperCase() === "DEBET";
+      var nominal = parseBankDecimalAmount(m[5]);
+      if (!nominal || nominal <= 0) return;
+      var senderRaw = m[6].trim();
+      var senderName = senderRaw;
+      var bankSrc = "";
+      var bm = senderRaw.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+      if (bm) {
+        senderName = bm[1].trim();
+        bankSrc = bm[2].trim();
+      }
+      var rowObj = classifyBsiRow(isoDate, isDebit, nominal, senderName, bankSrc, m[7].trim(), m[8] || "", ctx);
+      if (rowObj) parsed.push(rowObj);
+    });
+  } else {
+    // Mode 2: Teks mentah / copy-paste PDF / OCR (pecah per tanggal DD-MM-YYYY, walau HH.MM terpisah baris)
+    var normalized = rawText.replace(/\r?\n/g, " ").replace(/\s+/g, " ");
+    var chunks = normalized.split(/(?=\b\d{2}-\d{2}-\d{4}\b)/);
+
+    chunks.forEach(function(chunk) {
+      chunk = chunk.trim();
+      var dm = chunk.match(/^(\d{2})-(\d{2})-(\d{4})\b([\s\S]*)$/);
+      if (!dm) return;
+
+      var isoDate = dm[3] + "-" + dm[2] + "-" + dm[1];
+      // Buang token jam HH.MM agar tidak tertukar dengan angka desimal (misal 07.12)
+      var rest = dm[4].replace(/\b(?:[01]\d|2[0-3])\.\d{2}\b/g, " ").replace(/\s+/g, " ").trim();
+
+      var numMatches = rest.match(/\d[\d.,]*\.\d{2}-?|\d[\d.,]*,\d{2}-?/g);
+      if (!numMatches || numMatches.length < 2) return;
+
+      // Ambil pasangan angka terakhir (Nominal + Saldo Riil); jika urutannya berdekatan, numMatches[length-2] adalah nominal,
+      // atau jika ada teks wrapped setelah Saldo Riil tetap ambil pasangan pertama jika >= 2 angka di blok tersebut.
+      var amtToken = numMatches[0];
+      if (numMatches.length > 2) {
+        amtToken = numMatches[numMatches.length - 2];
+      }
+      var isDebit = /-$/.test(amtToken);
+      var nominal = parseBankDecimalAmount(amtToken);
+      if (!nominal || nominal <= 0) return;
+
+      var tailCodeMatch = rest.match(/\b(\d{3})\b(?:\s|$)/);
+      var txCode = tailCodeMatch ? tailCodeMatch[1] : "";
+      var bodyDesc = rest.replace(numMatches[0], " ").replace(numMatches[1] || "", " ").replace(/\b\d{3}\b/g, " ").replace(/\s+/g, " ").trim();
+
+      var rowObj = classifyBsiRow(isoDate, isDebit, nominal, "", "", bodyDesc, txCode, ctx);
+      if (rowObj) parsed.push(rowObj);
+    });
+  }
 
   state.importMode = "bsi";
   state.waParsedRows = parsed;
