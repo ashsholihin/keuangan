@@ -3,7 +3,7 @@
   "name": "Kasir Ash Shalihin Water",
   "short_name": "Kasir Depot",
   "start_url": "./depot.html",
-  "scope": "./",
+  "scope": "./depot.html",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#0284c7",

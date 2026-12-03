@@ -3,7 +3,7 @@
   "name": "Kas Ambulance Yayasan",
   "short_name": "Ambulance",
   "start_url": "./ambulance.html",
-  "scope": "./",
+  "scope": "./ambulance.html",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#dc2626",

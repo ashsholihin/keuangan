@@ -200,13 +200,21 @@ function validateUserForAppMode(user) {
 }
 
 function installPwaApp() {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  deferredInstallPrompt.userChoice.then(function() {
-    deferredInstallPrompt = null;
-    var b1 = document.getElementById("btnInstallPwa");
-    if (b1) b1.classList.add("hidden");
-  });
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(function() {
+      deferredInstallPrompt = null;
+      var b1 = document.getElementById("btnInstallPwa");
+      if (b1) b1.classList.add("hidden");
+    });
+    return;
+  }
+  var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+  if (isIos) {
+    alert("Untuk meng-install di iPhone/iPad:\n1. Buka halaman ini di Safari\n2. Ketuk tombol Share (kotak panah ke atas)\n3. Pilih 'Add to Home Screen' / 'Tambahkan ke Layar Utama'.");
+  } else {
+    alert("Untuk meng-install aplikasi:\nBuka halaman ini di browser Chrome/Edge (bukan webview dalam aplikasi), lalu ketuk menu titik tiga (⋮) di pojok kanan atas -> 'Tambahkan ke layar utama' / 'Install app'.");
+  }
 }
 
 window.addEventListener("beforeinstallprompt", function(e) {
@@ -218,6 +226,12 @@ window.addEventListener("beforeinstallprompt", function(e) {
 
 document.addEventListener("DOMContentLoaded", function() {
   applyAppModeBranding();
+
+  var isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone;
+  var btnInstall = document.getElementById("btnInstallPwa");
+  if (btnInstall && !isStandalone) {
+    btnInstall.classList.remove("hidden");
+  }
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(function() {});

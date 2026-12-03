@@ -3,7 +3,7 @@
   "name": "Bendahara Yayasan",
   "short_name": "Bendahara",
   "start_url": "./bendahara.html",
-  "scope": "./",
+  "scope": "./bendahara.html",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#059669",
