@@ -4795,8 +4795,8 @@ function generateAccountingRecapPng(opts) {
   var kpiH = 98;
   var tblHeadH = 44;
   var tblFootH = 48;
-  var noteBoxH = 92;
-  var H = pad + headerH + kpiH + tblHeadH + rowsHeight + tblFootH + 22 + noteBoxH + pad;
+  var footerH = 26;
+  var H = pad + headerH + kpiH + tblHeadH + rowsHeight + tblFootH + 16 + footerH + pad;
 
   var canvas = document.createElement("canvas");
   canvas.width = W;
@@ -4817,7 +4817,7 @@ function generateAccountingRecapPng(opts) {
   var y = pad + 8;
   ctx.fillStyle = "#64748b";
   ctx.font = "700 14px Inter, Arial, sans-serif";
-  ctx.fillText("YAYASAN ASH SHOLIHIN • KONFIRMASI REKAP KAS", pad, y + 14);
+  ctx.fillText("YAYASAN ASH SHOLIHIN", pad, y + 14);
 
   ctx.fillStyle = "#0f172a";
   ctx.font = "700 28px Inter, Arial, sans-serif";
@@ -4972,27 +4972,11 @@ function generateAccountingRecapPng(opts) {
   ctx.fillText(totOut.toLocaleString("id-ID"), xOutRight, y + 30);
   ctx.textAlign = "left";
 
-  y += tblFootH + 22;
+  y += tblFootH + 16;
 
-  // Catatan konfirmasi Pak Mardi
-  ctx.fillStyle = "#f8fafc";
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(pad, y, innerW, noteBoxH, 10);
-  else ctx.rect(pad, y, innerW, noteBoxH);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "700 16px Inter, Arial, sans-serif";
-  ctx.fillText("Catatan Konfirmasi:", pad + 16, y + 28);
-  ctx.fillStyle = "#334155";
-  ctx.font = "500 15.5px Inter, Arial, sans-serif";
-  ctx.fillText(opts.footerNote || "Mohon dicek kesesuaiannya dengan buku kas fisik. Jika ada selisih harap konfirmasi.", pad + 16, y + 54);
   ctx.fillStyle = "#64748b";
-  ctx.font = "500 13px Inter, Arial, sans-serif";
-  ctx.fillText("Dicetak dari Sistem Keuangan Yayasan • " + formatTanggalIndo(todayISO()), pad + 16, y + 78);
+  ctx.font = "500 14px Inter, Arial, sans-serif";
+  ctx.fillText("Dicetak dari Sistem Keuangan Yayasan • " + formatTanggalIndo(todayISO()), pad, y + 16);
 
   return canvas.toDataURL("image/png");
 }
@@ -5025,14 +5009,11 @@ function exportLaporanFeedbackImage() {
     title: title,
     periodLabel: labelPeriode,
     saldoAwal: saldoAwal,
-    rows: rows,
-    footerNote: isSabUnit
-      ? "Mohon dicek kembali Pak Mardi (Bendahara SAB). Bila sudah cocok atau ada selisih mohon info."
-      : ("Rekap transaksi unit " + targetUnit + " untuk pengecekan bersama.")
+    rows: rows
   });
   var safeSlug = targetUnit.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   var fname = "Rekap-" + safeSlug + "-" + (month || "semua") + ".png";
-  openMediaPreviewModal(pngUrl, "Gambar Rekap WA (" + targetUnit + ")", labelPeriode + " • Siap kirim ke WhatsApp", {
+  openMediaPreviewModal(pngUrl, "Gambar Rekap (" + targetUnit + ")", labelPeriode + " • Siap dikirim atau disimpan", {
     isGenerated: true,
     filename: fname
   });
@@ -5049,7 +5030,6 @@ async function shareGeneratedFeedbackImage() {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({
         title: title,
-        text: title + " - mohon dicek kesesuaiannya.",
         files: [file]
       });
       return;
