@@ -1095,11 +1095,13 @@ function callGeminiSabOcr(apiKey, mimeType, base64Data, hintMonth) {
   var models = ["gemini-2.5-flash", "gemini-2.0-flash"];
   var lastErr = "Gagal menghubungi Gemini API.";
   for (var i = 0; i < models.length; i++) {
-    var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + models[i] +
-      ":generateContent?key=" + encodeURIComponent(apiKey);
+    var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent";
     var res = UrlFetchApp.fetch(endpoint, {
       method: "post",
       contentType: "application/json",
+      headers: {
+        "x-goog-api-key": apiKey
+      },
       payload: JSON.stringify(reqBody),
       muteHttpExceptions: true
     });
