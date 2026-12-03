@@ -502,6 +502,20 @@ function populateSelects() {
     if (unitOptions.indexOf("Ambulance") !== -1) bsiUnitSel.value = "Ambulance";
   }
 
+  // Populate tujuan Setor Ambulance
+  var ambTargetSel = document.getElementById("ambCashTarget");
+  if (ambTargetSel) {
+    var ambTargets = (state.allDompetNames || []).filter(function(n) {
+      return n !== "Kas Tunai Ambulance";
+    });
+    ambTargetSel.innerHTML = "";
+    ambTargets.forEach(function(name) {
+      ambTargetSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>");
+    });
+    if (ambTargets.indexOf("Rekening Kesehatan") !== -1) ambTargetSel.value = "Rekening Kesehatan";
+    else if (ambTargets.indexOf("Rekening Yayasan") !== -1) ambTargetSel.value = "Rekening Yayasan";
+  }
+
   // Populate filter tahun di tab Ringkasan
   var yearSel = document.getElementById("filterYearRingkasan");
   if (yearSel) {
@@ -2924,19 +2938,47 @@ function setAmbCashMode(jenis) {
   document.getElementById("ambCashJenis").value = jenis;
   document.getElementById("ambOptKeluar").className = "jenis-opt" + (jenis === "Pengeluaran" ? " active-keluar" : "");
   document.getElementById("ambOptMasuk").className = "jenis-opt" + (jenis === "Pemasukan" ? " active-masuk" : "");
-  var chipsWrap = document.getElementById("ambExpChips");
-  if (chipsWrap) chipsWrap.classList.toggle("hidden", jenis === "Pemasukan");
+  var optSetor = document.getElementById("ambOptSetor");
+  if (optSetor) optSetor.className = "jenis-opt" + (jenis === "Mutasi" ? " active-mutasi" : "");
+
+  var expChips = document.getElementById("ambExpChips");
+  var masukChips = document.getElementById("ambMasukChips");
+  var penWrap = document.getElementById("ambCashPenerimaWrap");
+  var targetWrap = document.getElementById("ambSetorTargetWrap");
+  if (expChips) expChips.classList.toggle("hidden", jenis !== "Pengeluaran");
+  if (masukChips) masukChips.classList.toggle("hidden", jenis !== "Pemasukan");
+  if (penWrap) penWrap.classList.toggle("hidden", jenis !== "Pemasukan");
+  if (targetWrap) targetWrap.classList.toggle("hidden", jenis !== "Mutasi");
+
   var ketEl = document.getElementById("ambCashKet");
   var btnEl = document.getElementById("btnAmbSaveCash");
   if (jenis === "Pemasukan") {
-    document.getElementById("ambCashKategori").value = "Layanan Ambulance";
-    if (ketEl) ketEl.placeholder = "contoh: Infaq layanan dari keluarga pasien...";
+    var activeMasuk = document.querySelector("#ambMasukChips .pos-chip.active");
+    if (activeMasuk) activeMasuk.click();
+    else {
+      document.getElementById("ambCashKategori").value = "Layanan Ambulance";
+      if (ketEl) ketEl.placeholder = "contoh: Infaq layanan dari keluarga pasien";
+    }
     if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pemasukan Tunai';
+  } else if (jenis === "Mutasi") {
+    document.getElementById("ambCashKategori").value = "Setoran Tunai ke Rekening";
+    if (ketEl) ketEl.placeholder = "contoh: Setoran kas tunai ambulance ke Bendahara / Rekening";
+    if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Catat Setoran Kas';
   } else {
     var activeChip = document.querySelector("#ambExpChips .pos-chip.active");
     if (activeChip) activeChip.click();
     if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Pengeluaran';
   }
+}
+
+function pickAmbMasukCat(btnEl, cat, hintKet) {
+  document.querySelectorAll("#ambMasukChips .pos-chip").forEach(function(c) {
+    c.classList.remove("active");
+  });
+  btnEl.classList.add("active");
+  document.getElementById("ambCashKategori").value = cat;
+  var ketEl = document.getElementById("ambCashKet");
+  if (ketEl) ketEl.placeholder = hintKet ? ("contoh: " + hintKet) : "Tulis rincian pemasukan...";
 }
 
 function pickAmbExpCat(btnEl, cat, hintKet, isCustom) {
@@ -2989,6 +3031,11 @@ async function submitAmbCash(e) {
   e.preventDefault();
   var jenis = document.getElementById("ambCashJenis").value;
   var dompet = document.getElementById("ambCashDompet").value;
+  var targetDompet = document.getElementById("ambCashTarget") ? document.getElementById("ambCashTarget").value : "Rekening Kesehatan";
+  var penerimaVal = jenis === "Pemasukan" && document.getElementById("ambCashPenerima")
+    ? document.getElementById("ambCashPenerima").value.trim()
+    : (jenis === "Mutasi" ? targetDompet : "");
+
   var btn = document.getElementById("btnAmbSaveCash");
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
@@ -3000,17 +3047,21 @@ async function submitAmbCash(e) {
         jenis: jenis,
         unit: "Ambulance",
         kategori: document.getElementById("ambCashKategori").value,
-        dompet_sumber: jenis === "Pengeluaran" ? dompet : "",
-        dompet_tujuan: jenis === "Pemasukan" ? dompet : "",
+        dompet_sumber: (jenis === "Pengeluaran" || jenis === "Mutasi") ? dompet : "",
+        dompet_tujuan: jenis === "Pemasukan" ? dompet : (jenis === "Mutasi" ? targetDompet : ""),
         nominal: Number(document.getElementById("ambCashNominal").value),
         keterangan: document.getElementById("ambCashKet").value.trim(),
-        penerima: "",
+        penerima: penerimaVal,
         bukti_base64: state.ambCashBuktiBase64
       }
     });
-    showToast(jenis === "Pemasukan" ? "Pemasukan tunai tersimpan!" : "Pengeluaran Ambulance tersimpan!");
+    var okMsg = jenis === "Pemasukan"
+      ? "Pemasukan tunai tersimpan!"
+      : (jenis === "Mutasi" ? "Setoran kas Ambulance tercatat!" : "Pengeluaran Ambulance tersimpan!");
+    showToast(okMsg);
     document.getElementById("ambCashNominal").value = "";
     document.getElementById("ambCashKet").value = "";
+    if (document.getElementById("ambCashPenerima")) document.getElementById("ambCashPenerima").value = "";
     clearAmbBukti();
     await loadDashboard();
   } catch (err) {
@@ -3019,7 +3070,9 @@ async function submitAmbCash(e) {
     btn.disabled = false;
     btn.innerHTML = jenis === "Pemasukan"
       ? '<i class="fa-solid fa-save"></i> Simpan Pemasukan Tunai'
-      : '<i class="fa-solid fa-save"></i> Simpan Pengeluaran';
+      : (jenis === "Mutasi"
+        ? '<i class="fa-solid fa-paper-plane"></i> Catat Setoran Kas'
+        : '<i class="fa-solid fa-save"></i> Simpan Pengeluaran');
   }
 }
 
