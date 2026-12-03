@@ -580,8 +580,8 @@ function doPost(e) {
         return jsonResponse({ ok: false, error: "Hanya Bendahara Umum yang dapat memverifikasi transaksi." });
       }
       var trxId = body.id;
-      var newStatus = body.status; // Disetujui / Ditolak
-      if (newStatus !== "Disetujui" && newStatus !== "Ditolak") {
+      var newStatus = body.status; // Disetujui / Ditolak / Pending (Buka Kunci)
+      if (newStatus !== "Disetujui" && newStatus !== "Ditolak" && newStatus !== "Pending") {
         return jsonResponse({ ok: false, error: "Status tidak valid." });
       }
       var rows = sheetToObjects(SHEET_TRANSAKSI);
@@ -589,8 +589,91 @@ function doPost(e) {
       for (var i = 0; i < rows.length; i++) {
         if (rows[i].id === trxId) {
           sTrx.getRange(rows[i]._row, 13).setValue(newStatus);
-          sTrx.getRange(rows[i]._row, 15).setValue(authUser.nama);
+          sTrx.getRange(rows[i]._row, 15).setValue(newStatus === "Pending" ? "" : authUser.nama);
           return jsonResponse({ ok: true });
+        }
+      }
+      return jsonResponse({ ok: false, error: "Transaksi tidak ditemukan." });
+    }
+
+    if (action === "approveBatchTransaksi") {
+      if (authUser.role !== "bendahara") {
+        return jsonResponse({ ok: false, error: "Hanya Bendahara Umum yang dapat approve massal." });
+      }
+      var targetIds = body.ids || [];
+      if (!targetIds.length) {
+        return jsonResponse({ ok: false, error: "Tidak ada transaksi Pending untuk disetujui." });
+      }
+      var idMap = {};
+      for (var ti = 0; ti < targetIds.length; ti++) {
+        idMap[String(targetIds[ti])] = true;
+      }
+      var sTrxAll = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
+      var allVals = sTrxAll.getDataRange().getValues();
+      var approvedCount = 0;
+      for (var rIdx = 1; rIdx < allVals.length; rIdx++) {
+        var rId = String(allVals[rIdx][0] || "");
+        var rStatus = String(allVals[rIdx][12] || "");
+        if (idMap[rId] && rStatus === "Pending") {
+          allVals[rIdx][12] = "Disetujui";
+          allVals[rIdx][14] = authUser.nama;
+          approvedCount++;
+        }
+      }
+      if (approvedCount > 0) {
+        sTrxAll.getRange(1, 1, allVals.length, allVals[0].length).setValues(allVals);
+      }
+      return jsonResponse({ ok: true, count: approvedCount });
+    }
+
+    if (action === "updateTransaksi") {
+      var updId = body.id;
+      var pUpd = body.payload || {};
+      var trxUpdRows = sheetToObjects(SHEET_TRANSAKSI);
+      var sTrxUpd = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
+      for (var ui = 0; ui < trxUpdRows.length; ui++) {
+        var cur = trxUpdRows[ui];
+        if (cur.id === updId) {
+          if (String(cur.status) === "Disetujui") {
+            return jsonResponse({ ok: false, error: "Transaksi sudah disetujui & terkunci. Bendahara harus Buka Kunci dulu sebelum diedit." });
+          }
+          var canEdit = authUser.role === "bendahara" ||
+            cur.unit === authUser.unit ||
+            cur.diinput_oleh === authUser.nama;
+          if (!canEdit) {
+            return jsonResponse({ ok: false, error: "Anda tidak berhak mengedit transaksi ini." });
+          }
+          var existingBukti = cur.bukti_url || "";
+          var mergedItem = {
+            tanggal: pUpd.tanggal || cur.tanggal,
+            jenis: pUpd.jenis || cur.jenis,
+            unit: authUser.role === "bendahara" ? (pUpd.unit || cur.unit) : cur.unit,
+            kategori: pUpd.kategori !== undefined ? pUpd.kategori : cur.kategori,
+            dompet_sumber: pUpd.dompet_sumber !== undefined ? pUpd.dompet_sumber : cur.dompet_sumber,
+            dompet_tujuan: pUpd.dompet_tujuan !== undefined ? pUpd.dompet_tujuan : cur.dompet_tujuan,
+            nominal: pUpd.nominal !== undefined ? pUpd.nominal : cur.nominal,
+            keterangan: pUpd.keterangan !== undefined ? pUpd.keterangan : cur.keterangan,
+            penerima: pUpd.penerima !== undefined ? pUpd.penerima : cur.penerima
+          };
+          var builtUpd = buildTransactionRow(mergedItem, authUser, cur.id, cur.waktu_input, existingBukti);
+          if (builtUpd.error) {
+            return jsonResponse({ ok: false, error: builtUpd.error });
+          }
+          if (pUpd.bukti_base64) {
+            var updFolders = builtUpd.unit === "Ambulance" ? ["Ambulance", "Nota Kas"] : [builtUpd.unit || "Umum"];
+            builtUpd.row[11] = saveReceiptToDrive(pUpd.bukti_base64, "bukti-" + builtUpd.unit + "-" + mergedItem.tanggal + ".jpg", updFolders);
+          }
+          // Pastikan setelah edit oleh PJ (atau dari Ditolak), status menjadi Pending agar diverifikasi ulang
+          if (authUser.role !== "bendahara") {
+            builtUpd.row[12] = "Pending";
+            builtUpd.row[14] = "";
+          } else {
+            builtUpd.row[12] = "Pending";
+            builtUpd.row[14] = "";
+          }
+          sTrxUpd.getRange(cur._row, 3, 1, 11).setValues([builtUpd.row.slice(2, 13)]);
+          sTrxUpd.getRange(cur._row, 15).setValue(builtUpd.row[14]);
+          return jsonResponse({ ok: true, id: cur.id });
         }
       }
       return jsonResponse({ ok: false, error: "Transaksi tidak ditemukan." });
@@ -602,8 +685,12 @@ function doPost(e) {
       var sTrxDel = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
       for (var d = 0; d < trxRows.length; d++) {
         if (trxRows[d].id === delId) {
+          if (String(trxRows[d].status) === "Disetujui") {
+            return jsonResponse({ ok: false, error: "Transaksi sudah disetujui & terkunci. Bendahara harus Buka Kunci terlebih dahulu." });
+          }
           var canDelete = authUser.role === "bendahara" ||
-            (trxRows[d].diinput_oleh === authUser.nama && trxRows[d].status === "Pending");
+            trxRows[d].unit === authUser.unit ||
+            trxRows[d].diinput_oleh === authUser.nama;
           if (!canDelete) {
             return jsonResponse({ ok: false, error: "Anda tidak berhak menghapus transaksi ini." });
           }
@@ -814,6 +901,41 @@ function doPost(e) {
       var sAmbBatch = ensureAmbulanceSheet(ssAmbB);
       sAmbBatch.getRange(sAmbBatch.getLastRow() + 1, 1, ambRows.length, 11).setValues(ambRows);
       return jsonResponse({ ok: true, count: ambRows.length });
+    }
+
+    if (action === "updateLogAmbulance") {
+      if (authUser.role !== "bendahara" && authUser.unit !== "Ambulance") {
+        return jsonResponse({ ok: false, error: "Akses khusus PJ Ambulance / Bendahara." });
+      }
+      var updAmbId = body.id;
+      var ug = body.payload || {};
+      if (!ug.tanggal || !ug.jenis_giat) {
+        return jsonResponse({ ok: false, error: "Tanggal dan jenis giat wajib diisi." });
+      }
+      var ambUpdRows = sheetToObjects(SHEET_AMBULANCE);
+      var sAmbUpd = ensureAmbulanceSheet(SpreadsheetApp.getActiveSpreadsheet());
+      for (var au = 0; au < ambUpdRows.length; au++) {
+        if (ambUpdRows[au].id === updAmbId) {
+          if (authUser.role !== "bendahara" && authUser.unit !== "Ambulance") {
+            return jsonResponse({ ok: false, error: "Akses ditolak." });
+          }
+          var newFotoUrl = ug.foto_base64
+            ? saveReceiptToDrive(ug.foto_base64, "giat-ambulance-" + ug.tanggal + ".jpg", ["Ambulance", "Foto Giat"])
+            : (ambUpdRows[au].foto_url || "");
+          sAmbUpd.getRange(ambUpdRows[au]._row, 3, 1, 7).setValues([[
+            ug.tanggal,
+            ug.jenis_giat || "",
+            ug.asal || "",
+            ug.tujuan || "",
+            ug.pasien || "",
+            ug.alamat || "",
+            ug.keterangan || ""
+          ]]);
+          sAmbUpd.getRange(ambUpdRows[au]._row, 11).setValue(newFotoUrl);
+          return jsonResponse({ ok: true, id: updAmbId });
+        }
+      }
+      return jsonResponse({ ok: false, error: "Data giat tidak ditemukan." });
     }
 
     if (action === "deleteLogAmbulance") {

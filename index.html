@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203n">
+  <link rel="stylesheet" href="style.css?v=20261203o">
 </head>
 <body>
 
@@ -839,6 +839,12 @@
             <input type="text" id="filterTrxSearch" placeholder="Cari keterangan..." oninput="renderRiwayat()">
           </div>
 
+          <div id="approveBatchBar" class="hidden no-print" style="margin-bottom:12px;">
+            <button type="button" id="btnApproveMonthBatch" class="btn btn-primary btn-sm btn-block" onclick="approveBatchFiltered()">
+              <i class="fa-solid fa-check-double"></i> Setujui Semua Bulan / Filter Ini (<span id="approveBatchCount">0</span> Pending)
+            </button>
+          </div>
+
           <div class="print-only" style="margin-bottom:14px;">
             <h2 style="font-size:16px; margin-bottom:2px;">LAPORAN KEUANGAN YAYASAN</h2>
             <div id="printReportMeta" style="font-size:12px; color:#475569;"></div>
@@ -1024,11 +1030,148 @@
     </main>
   </div>
 
+  <!-- MODAL EDIT GIAT AMBULANCE -->
+  <div id="editAmbModal" class="modal-overlay hidden no-print" onclick="if(event.target===this) closeModal('editAmbModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong><i class="fa-solid fa-pen-to-square text-blue"></i> Edit Giat Ambulance</strong>
+        <button type="button" class="btn btn-outline btn-icon" onclick="closeModal('editAmbModal')" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="editAmbForm" onsubmit="saveEditAmbGiat(event)">
+        <input type="hidden" id="editAmbId">
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbTanggal">Tanggal</label>
+            <input type="date" id="editAmbTanggal" required>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbJenis">Jenis Giat</label>
+            <select id="editAmbJenis" required>
+              <option value="Antar Pasien">Antar Pasien</option>
+              <option value="Emergency">Emergency</option>
+              <option value="Rujuk">Rujuk</option>
+              <option value="Jemput Pasien">Jemput Pasien</option>
+              <option value="Mobilisasi">Mobilisasi</option>
+              <option value="Giat Sosial / Dakwah">Giat Sosial / Dakwah</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbAsal">Asal / Kec</label>
+            <input type="text" id="editAmbAsal">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbTujuan">Tujuan / RS</label>
+            <input type="text" id="editAmbTujuan" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbPasien">Nama Pasien</label>
+            <input type="text" id="editAmbPasien">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbAlamat">Alamat / Dusun</label>
+            <input type="text" id="editAmbAlamat">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="editAmbKet">Keterangan</label>
+          <input type="text" id="editAmbKet">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="editAmbFoto">Ganti Foto Dokumentasi (Opsional)</label>
+          <input type="file" id="editAmbFoto" accept="image/*" onchange="previewEditAmbFoto(this)">
+          <div id="editAmbFotoInfo" style="font-size:11.5px; color:var(--muted); margin-top:4px;"></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeModal('editAmbModal')">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveEditAmb" style="flex:2;">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT TRANSAKSI KEUANGAN -->
+  <div id="editTrxModal" class="modal-overlay hidden no-print" onclick="if(event.target===this) closeModal('editTrxModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong><i class="fa-solid fa-pen-to-square text-blue"></i> Edit Transaksi</strong>
+        <button type="button" class="btn btn-outline btn-icon" onclick="closeModal('editTrxModal')" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="editTrxForm" onsubmit="saveEditTrx(event)">
+        <input type="hidden" id="editTrxId">
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxTanggal">Tanggal</label>
+            <input type="date" id="editTrxTanggal" required>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxJenis">Jenis</label>
+            <select id="editTrxJenis" onchange="onEditTrxJenisChange()">
+              <option value="Pemasukan">Pemasukan</option>
+              <option value="Pengeluaran">Pengeluaran</option>
+              <option value="Mutasi">Mutasi</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" id="editTrxUnitWrap" style="margin-bottom:8px;">
+            <label for="editTrxUnit">Unit</label>
+            <select id="editTrxUnit"></select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxKategori">Kategori</label>
+            <input type="text" id="editTrxKategori" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" id="editTrxSumberWrap" style="margin-bottom:8px;">
+            <label for="editTrxSumber">Dompet Sumber</label>
+            <select id="editTrxSumber"></select>
+          </div>
+          <div class="form-group" id="editTrxTujuanWrap" style="margin-bottom:8px;">
+            <label for="editTrxTujuan">Dompet Tujuan</label>
+            <select id="editTrxTujuan"></select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxNominal">Nominal (Rp)</label>
+            <input type="number" id="editTrxNominal" inputmode="decimal" step="any" min="0" required>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxPenerima">Donatur / Penerima</label>
+            <input type="text" id="editTrxPenerima">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="editTrxKet">Keterangan</label>
+          <input type="text" id="editTrxKet">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="editTrxBukti">Ganti Foto Nota (Opsional)</label>
+          <input type="file" id="editTrxBukti" accept="image/*" onchange="previewEditTrxBukti(this)">
+          <div id="editTrxBuktiInfo" style="font-size:11.5px; color:var(--muted); margin-top:4px;"></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeModal('editTrxModal')">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveEditTrx" style="flex:2;">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="printOnlyDoc" class="print-doc hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261203n"></script>
-  <script src="app.js?v=20261203n"></script>
+  <script src="config.js?v=20261203o"></script>
+  <script src="app.js?v=20261203o"></script>
 </body>
 </html>

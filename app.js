@@ -46,6 +46,8 @@ var state = {
   depotKasLaci: 0,
   ambGiatFotoBase64: "",
   ambCashBuktiBase64: "",
+  editAmbFotoBase64: "",
+  editTrxBuktiBase64: "",
   importMode: "wa",
   laporanView: "keuangan",
   initialTabSelected: false
@@ -936,12 +938,22 @@ function renderRiwayat() {
     else if (t.jenis === "Pengeluaran") alur = escapeHtml(t.dompet_sumber);
     else alur = "Mutasi " + formatRp(nom) + ": " + escapeHtml(t.dompet_sumber) + " &rarr; " + escapeHtml(t.dompet_tujuan);
 
+    var isLocked = t.status === "Disetujui";
+    var canModifyPending = !isLocked && (isBendahara || t.unit === state.user.unit || t.diinput_oleh === state.user.nama);
+
     var aksiHtml = '<button class="btn btn-outline btn-sm" onclick="printSingleReceipt(\'' + escapeHtml(t.id) + '\')" title="Cetak Bukti / Kuitansi"><i class="fa-solid fa-print"></i></button> ';
-    if (isBendahara && t.status === "Pending") {
-      aksiHtml += '<button class="btn btn-success-soft btn-sm" onclick="verifyTrx(\'' + escapeHtml(t.id) + '\', \'Disetujui\')" title="Setujui"><i class="fa-solid fa-check"></i></button> ';
-      aksiHtml += '<button class="btn btn-outline btn-sm" onclick="verifyTrx(\'' + escapeHtml(t.id) + '\', \'Ditolak\')" title="Tolak"><i class="fa-solid fa-xmark"></i></button> ';
+    if (isBendahara) {
+      if (t.status === "Pending") {
+        aksiHtml += '<button class="btn btn-success-soft btn-sm" onclick="verifyTrx(\'' + escapeHtml(t.id) + '\', \'Disetujui\')" title="Setujui"><i class="fa-solid fa-check"></i></button> ';
+        aksiHtml += '<button class="btn btn-outline btn-sm" onclick="verifyTrx(\'' + escapeHtml(t.id) + '\', \'Ditolak\')" title="Tolak"><i class="fa-solid fa-xmark"></i></button> ';
+      } else if (isLocked) {
+        aksiHtml += '<button class="btn btn-amber-soft btn-sm" onclick="verifyTrx(\'' + escapeHtml(t.id) + '\', \'Pending\')" title="Buka Kunci agar bisa diedit/hapus"><i class="fa-solid fa-lock-open"></i> Buka Kunci</button> ';
+      }
+    } else if (isLocked) {
+      aksiHtml += '<span title="Terkunci (Sudah disetujui Bendahara)" style="color:var(--muted); margin:0 4px;"><i class="fa-solid fa-lock"></i></span>';
     }
-    if (isBendahara || (t.status === "Pending" && t.diinput_oleh === state.user.nama)) {
+    if (canModifyPending) {
+      aksiHtml += '<button class="btn btn-outline btn-sm" onclick="openEditTrxModal(\'' + escapeHtml(t.id) + '\')" title="Edit"><i class="fa-solid fa-pen"></i></button> ';
       aksiHtml += '<button class="btn btn-danger btn-sm" onclick="deleteTrx(\'' + escapeHtml(t.id) + '\')" title="Hapus"><i class="fa-solid fa-trash"></i></button>';
     }
 
@@ -965,6 +977,14 @@ function renderRiwayat() {
         '<td data-label="Aksi" class="no-print" style="white-space:nowrap;"><div>' + (aksiHtml || "-") + "</div></td>" +
       "</tr>";
   });
+
+  var pendingRows = rows.filter(function(t) { return t.status === "Pending"; });
+  var batchBar = document.getElementById("approveBatchBar");
+  var batchCnt = document.getElementById("approveBatchCount");
+  if (batchBar) {
+    batchBar.classList.toggle("hidden", !isBendahara || pendingRows.length === 0);
+  }
+  if (batchCnt) batchCnt.textContent = pendingRows.length;
 
   var printMeta = document.getElementById("printReportMeta");
   if (printMeta) {
@@ -998,10 +1018,39 @@ function renderRiwayat() {
 async function verifyTrx(id, status) {
   try {
     await apiCall("verifyTransaksi", { id: id, status: status });
-    showToast("Transaksi " + status.toLowerCase() + ".");
+    var msg = status === "Pending"
+      ? "Kunci transaksi dibuka (kembali Pending, siap diedit)."
+      : ("Transaksi " + status.toLowerCase() + ".");
+    showToast(msg);
     await loadDashboard();
   } catch (err) {
     showToast(err.message);
+  }
+}
+
+async function approveBatchFiltered() {
+  var pendingIds = getFilteredTransaksi()
+    .filter(function(t) { return t.status === "Pending"; })
+    .map(function(t) { return t.id; });
+  if (!pendingIds.length) {
+    showToast("Tidak ada transaksi Pending pada filter ini.");
+    return;
+  }
+  var mVal = document.getElementById("filterTrxMonth").value || "Semua Bulan";
+  var uVal = document.getElementById("filterTrxUnit").value || "Semua Unit";
+  if (!confirm("Setujui & kunci " + pendingIds.length + " transaksi Pending (Unit: " + uVal + ", Bulan: " + mVal + ")?")) {
+    return;
+  }
+  var btn = document.getElementById("btnApproveMonthBatch");
+  if (btn) btn.disabled = true;
+  try {
+    var res = await apiCall("approveBatchTransaksi", { ids: pendingIds });
+    showToast("Berhasil menyetujui & mengunci " + res.count + " transaksi!");
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -2550,6 +2599,187 @@ function printSingleReceipt(trxId) {
 }
 
 // =========================
+// MODAL EDIT (GIAT AMBULANCE & TRANSAKSI KEUANGAN)
+// =========================
+function closeModal(id) {
+  var el = document.getElementById(id);
+  if (el) el.classList.add("hidden");
+}
+
+function openEditAmbModal(id) {
+  var g = (state.logAmbulance || []).find(function(x) { return x.id === id; });
+  if (!g) {
+    showToast("Data giat tidak ditemukan.");
+    return;
+  }
+  state.editAmbFotoBase64 = "";
+  document.getElementById("editAmbId").value = g.id;
+  document.getElementById("editAmbTanggal").value = normalizeDateISO(g.tanggal);
+  document.getElementById("editAmbJenis").value = g.jenis_giat || "Antar Pasien";
+  document.getElementById("editAmbAsal").value = g.asal || "";
+  document.getElementById("editAmbTujuan").value = g.tujuan || "";
+  document.getElementById("editAmbPasien").value = g.pasien || "";
+  document.getElementById("editAmbAlamat").value = g.alamat || "";
+  document.getElementById("editAmbKet").value = g.keterangan || "";
+  document.getElementById("editAmbFoto").value = "";
+  document.getElementById("editAmbFotoInfo").textContent = g.foto_url ? "Sudah ada foto (kosongkan jika tidak diganti)." : "";
+  document.getElementById("editAmbModal").classList.remove("hidden");
+}
+
+function previewEditAmbFoto(input) {
+  var file = input.files && input.files[0];
+  if (!file) {
+    state.editAmbFotoBase64 = "";
+    return;
+  }
+  compressImageFile(file, function(dataUrl) {
+    state.editAmbFotoBase64 = dataUrl;
+    document.getElementById("editAmbFotoInfo").textContent = "Foto baru siap diunggah.";
+  });
+}
+
+async function saveEditAmbGiat(e) {
+  e.preventDefault();
+  var btn = document.getElementById("btnSaveEditAmb");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+
+  var savedTgl = document.getElementById("editAmbTanggal").value;
+  try {
+    await apiCall("updateLogAmbulance", {
+      id: document.getElementById("editAmbId").value,
+      payload: {
+        tanggal: savedTgl,
+        jenis_giat: document.getElementById("editAmbJenis").value,
+        asal: document.getElementById("editAmbAsal").value.trim(),
+        tujuan: document.getElementById("editAmbTujuan").value.trim(),
+        pasien: document.getElementById("editAmbPasien").value.trim(),
+        alamat: document.getElementById("editAmbAlamat").value.trim(),
+        keterangan: document.getElementById("editAmbKet").value.trim(),
+        foto_base64: state.editAmbFotoBase64
+      }
+    });
+    showToast("Perubahan giat tersimpan!");
+    closeModal("editAmbModal");
+    if (savedTgl) {
+      if (document.getElementById("ambFilterMonth")) document.getElementById("ambFilterMonth").value = savedTgl.slice(0, 7);
+      if (document.getElementById("bendAmbMonth")) document.getElementById("bendAmbMonth").value = savedTgl.slice(0, 7);
+    }
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "Simpan Perubahan";
+  }
+}
+
+function openEditTrxModal(id) {
+  var t = (state.transaksi || []).find(function(x) { return x.id === id; });
+  if (!t) {
+    showToast("Transaksi tidak ditemukan.");
+    return;
+  }
+  if (t.status === "Disetujui") {
+    showToast("Transaksi sudah disetujui & terkunci. Buka Kunci oleh Bendahara dulu.");
+    return;
+  }
+
+  var isBendahara = state.user && state.user.role === "bendahara";
+  state.editTrxBuktiBase64 = "";
+
+  var unitSel = document.getElementById("editTrxUnit");
+  var unitWrap = document.getElementById("editTrxUnitWrap");
+  var unitOpts = isBendahara ? state.units : [state.user.unit];
+  unitSel.innerHTML = "";
+  unitOpts.forEach(function(u) {
+    unitSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + "</option>");
+  });
+  unitSel.value = t.unit;
+  unitWrap.classList.toggle("hidden", !isBendahara);
+
+  var srcSel = document.getElementById("editTrxSumber");
+  var dstSel = document.getElementById("editTrxTujuan");
+  var myWallets = state.dompet.map(function(d) { return d.nama_dompet; });
+  var allWallets = state.allDompetNames && state.allDompetNames.length ? state.allDompetNames : myWallets;
+  srcSel.innerHTML = "";
+  dstSel.innerHTML = "";
+  myWallets.forEach(function(w) {
+    srcSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(w) + '">' + escapeHtml(w) + "</option>");
+  });
+  allWallets.forEach(function(w) {
+    dstSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(w) + '">' + escapeHtml(w) + "</option>");
+  });
+
+  document.getElementById("editTrxId").value = t.id;
+  document.getElementById("editTrxTanggal").value = normalizeDateISO(t.tanggal);
+  document.getElementById("editTrxJenis").value = t.jenis;
+  document.getElementById("editTrxKategori").value = t.kategori || "";
+  if (t.dompet_sumber) srcSel.value = t.dompet_sumber;
+  if (t.dompet_tujuan) dstSel.value = t.dompet_tujuan;
+  document.getElementById("editTrxNominal").value = Number(t.nominal || 0);
+  document.getElementById("editTrxPenerima").value = t.penerima || "";
+  document.getElementById("editTrxKet").value = t.keterangan || "";
+  document.getElementById("editTrxBukti").value = "";
+  document.getElementById("editTrxBuktiInfo").textContent = t.bukti_url ? "Sudah ada foto nota (kosongkan jika tidak diganti)." : "";
+
+  onEditTrxJenisChange();
+  document.getElementById("editTrxModal").classList.remove("hidden");
+}
+
+function onEditTrxJenisChange() {
+  var j = document.getElementById("editTrxJenis").value;
+  document.getElementById("editTrxSumberWrap").classList.toggle("hidden", j === "Pemasukan");
+  document.getElementById("editTrxTujuanWrap").classList.toggle("hidden", j === "Pengeluaran");
+}
+
+function previewEditTrxBukti(input) {
+  var file = input.files && input.files[0];
+  if (!file) {
+    state.editTrxBuktiBase64 = "";
+    return;
+  }
+  compressImageFile(file, function(dataUrl) {
+    state.editTrxBuktiBase64 = dataUrl;
+    document.getElementById("editTrxBuktiInfo").textContent = "Foto nota baru siap diunggah.";
+  });
+}
+
+async function saveEditTrx(e) {
+  e.preventDefault();
+  var j = document.getElementById("editTrxJenis").value;
+  var btn = document.getElementById("btnSaveEditTrx");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+
+  try {
+    await apiCall("updateTransaksi", {
+      id: document.getElementById("editTrxId").value,
+      payload: {
+        tanggal: document.getElementById("editTrxTanggal").value,
+        jenis: j,
+        unit: document.getElementById("editTrxUnit").value,
+        kategori: document.getElementById("editTrxKategori").value.trim(),
+        dompet_sumber: j === "Pemasukan" ? "" : document.getElementById("editTrxSumber").value,
+        dompet_tujuan: j === "Pengeluaran" ? "" : document.getElementById("editTrxTujuan").value,
+        nominal: Number(document.getElementById("editTrxNominal").value),
+        penerima: document.getElementById("editTrxPenerima").value.trim(),
+        keterangan: document.getElementById("editTrxKet").value.trim(),
+        bukti_base64: state.editTrxBuktiBase64
+      }
+    });
+    showToast("Perubahan transaksi tersimpan!");
+    closeModal("editTrxModal");
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "Simpan Perubahan";
+  }
+}
+
+// =========================
 // AMBULANCE (LOG GIAT & KAS OPERASIONAL)
 // =========================
 function renderAmbSection() {
@@ -2707,9 +2937,12 @@ function buildAmbLogListHtml(rows) {
     if (g.pasien) metaParts.push("a.n. " + escapeHtml(g.pasien) + (g.alamat ? " (" + escapeHtml(g.alamat) + ")" : ""));
     if (g.keterangan) metaParts.push(escapeHtml(g.keterangan));
     if (g.foto_url) metaParts.push('<a href="' + escapeHtml(g.foto_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-image"></i> Foto</a>');
-    var canDel = isBendahara || (state.user && g.diinput_oleh === state.user.nama);
-    var delBtn = canDel
-      ? '<button type="button" class="btn btn-danger btn-sm" style="padding:3px 7px; min-height:26px;" onclick="deleteAmbGiat(\'' + escapeHtml(g.id) + '\')" title="Hapus"><i class="fa-solid fa-trash"></i></button>'
+    var canModify = isBendahara || (state.user && (state.user.unit === "Ambulance" || g.diinput_oleh === state.user.nama));
+    var actBtns = canModify
+      ? '<div style="display:flex; gap:4px; flex-shrink:0;">' +
+          '<button type="button" class="btn btn-outline btn-sm" style="padding:3px 7px; min-height:26px;" onclick="openEditAmbModal(\'' + escapeHtml(g.id) + '\')" title="Edit"><i class="fa-solid fa-pen"></i></button>' +
+          '<button type="button" class="btn btn-danger btn-sm" style="padding:3px 7px; min-height:26px;" onclick="deleteAmbGiat(\'' + escapeHtml(g.id) + '\')" title="Hapus"><i class="fa-solid fa-trash"></i></button>' +
+        "</div>"
       : "";
 
     html +=
@@ -2719,7 +2952,7 @@ function buildAmbLogListHtml(rows) {
             '<span class="badge ' + bCls + '">' + escapeHtml(jg) + "</span>" +
             '<span style="font-size:12px; color:var(--muted); font-weight:600;">' + escapeHtml(formatTanggalIndo(g.tanggal)) + "</span>" +
           "</div>" +
-          delBtn +
+          actBtns +
         "</div>" +
         '<div class="amb-log-route">' + rute + "</div>" +
         (metaParts.length ? '<div class="amb-log-meta">' + metaParts.join(" &middot; ") + "</div>" : "") +
