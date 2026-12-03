@@ -2656,7 +2656,16 @@ function openPrintPreviewModal(html, title, subtitle) {
   var subEl = document.getElementById("printPreviewSubtitle");
   if (titleEl) titleEl.textContent = title || "Preview PDF (A4 Portrait)";
   if (subEl) subEl.textContent = subtitle || "A4 Portrait • Siap cetak atau Simpan sebagai PDF";
-  paper.innerHTML = html;
+
+  var pages = String(html || "").split(/<div class="print-page-break"><\/div>/i);
+  var wrappedHtml = pages.map(function(pgHtml, idx) {
+    var badge = pages.length > 1
+      ? '<div class="a4-page-label">Halaman ' + (idx + 1) + " dari " + pages.length + " &bull; A4 Portrait (210 &times; 297 mm)</div>"
+      : "";
+    return badge + '<div class="a4-paper">' + pgHtml + "</div>";
+  }).join("");
+  paper.innerHTML = wrappedHtml;
+
   var stage = paper.parentElement;
   if (stage) stage.scrollTop = 0;
   modal.classList.remove("hidden");
@@ -2665,9 +2674,7 @@ function openPrintPreviewModal(html, title, subtitle) {
 
 function confirmPrintPreview() {
   var docEl = document.getElementById("printOnlyDoc");
-  var paper = document.getElementById("printPreviewPaper");
-  if (!docEl) return;
-  if (paper && paper.innerHTML) docEl.innerHTML = paper.innerHTML;
+  if (!docEl || !docEl.innerHTML) return;
   waitImagesAndPrint(docEl);
 }
 

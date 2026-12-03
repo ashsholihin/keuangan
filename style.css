@@ -1105,11 +1105,22 @@ th {
   background: #475569;
   padding: 14px;
 }
-.a4-paper {
-  width: 210mm;
-  min-height: 297mm;
+.a4-paper-stack {
+  width: 794px;
   margin: 0 auto;
-  padding: 12mm;
+}
+.a4-page-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2e8f0;
+  margin: 0 0 6px 2px;
+  letter-spacing: 0.2px;
+}
+.a4-paper {
+  width: 794px;
+  min-height: 1123px;
+  margin: 0 auto 18px;
+  padding: 45px;
   background: #ffffff;
   color: #0f172a;
   font-size: 12px;
