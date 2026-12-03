@@ -908,7 +908,38 @@ function renderAll() {
   }
 }
 
-function renderRingkasan() {
+function jumpToPendingLaporan() {
+  var mEl = document.getElementById("filterTrxMonth");
+  var sEl = document.getElementById("filterTrxStatus");
+  var uEl = document.getElementById("filterTrxUnit");
+  if (mEl) mEl.value = "";
+  if (sEl) sEl.value = "Pending";
+  if (uEl) uEl.value = "";
+  var tabBtn = document.querySelector('[data-tab="tabRiwayat"]');
+  switchTab("tabRiwayat", tabBtn);
+  if (typeof setLaporanView === "function") setLaporanView("keuangan");
+  renderRiwayat();
+}
+
+function jumpToUnitLaporan(unitName) {
+  var yr = document.getElementById("filterYearRingkasan") ? document.getElementById("filterYearRingkasan").value : "";
+  var mo = document.getElementById("filterMonthRingkasan") ? document.getElementById("filterMonthRingkasan").value : "";
+  var mEl = document.getElementById("filterTrxMonth");
+  var sEl = document.getElementById("filterTrxStatus");
+  var uEl = document.getElementById("filterTrxUnit");
+  if (mEl) {
+    if (yr && mo) setSelectMonthValue("filterTrxMonth", yr + "-" + mo);
+    else mEl.value = "";
+  }
+  if (sEl) sEl.value = "";
+  if (uEl) uEl.value = unitName || "";
+  var tabBtn = document.querySelector('[data-tab="tabRiwayat"]');
+  switchTab("tabRiwayat", tabBtn);
+  if (typeof setLaporanView === "function") setLaporanView("keuangan");
+  renderRiwayat();
+}
+
+function computeRingkasanData() {
   var isBendahara = state.user.role === "bendahara";
   var year = document.getElementById("filterYearRingkasan") ? document.getElementById("filterYearRingkasan").value : "";
   var month = document.getElementById("filterMonthRingkasan").value;
@@ -920,10 +951,9 @@ function renderRingkasan() {
     return true;
   });
 
-  // Hitung saldo tiap dompet (kumulatif semua waktu, termasuk Pending; Sah = Disetujui)
   var totalSaldoSemua = 0;
   var totalSaldoSah = 0;
-  var walletRowsHtml = "";
+  var wallets = [];
   state.dompet.forEach(function(d) {
     var awal = Number(d.saldo_awal || 0);
     var masuk = 0;
@@ -945,27 +975,21 @@ function renderRingkasan() {
     var saldoSah = awal + sahMasuk - sahKeluar;
     totalSaldoSemua += akhir;
     totalSaldoSah += saldoSah;
-
-    walletRowsHtml +=
-      "<tr>" +
-        '<td data-label="Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
-        '<td data-label="Unit">' + escapeHtml(d.unit_terkait) + "</td>" +
-        '<td data-label="Saldo" class="num-col"><strong>' + formatRp(akhir) + "</strong>" +
-          (saldoSah !== akhir ? '<div style="font-size:11px; color:var(--muted);">Sah: ' + formatRp(saldoSah) + "</div>" : "") +
-        "</td>" +
-      "</tr>";
+    wallets.push({
+      nama: d.nama_dompet,
+      unit: d.unit_terkait,
+      akhir: akhir,
+      saldoSah: saldoSah
+    });
   });
-  var walletCard = document.getElementById("ringkasanWalletCard");
-  if (walletCard) {
-    walletCard.classList.toggle("hidden", !isBendahara && state.dompet.length <= 1);
-  }
-  document.getElementById("walletTableBody").innerHTML = walletRowsHtml || '<tr><td colspan="3">Belum ada data dompet.</td></tr>';
 
-  // Hitung Pemasukan & Pengeluaran periode terpilih (non-mutasi)
   var totalMasukPeriod = 0;
   var totalKeluarPeriod = 0;
+  var countIn = 0;
+  var countOut = 0;
   var unitMap = {};
-  var catMap = {};
+  var catInMap = {};
+  var catOutMap = {};
   var unitList = isBendahara ? state.units : [state.user.unit];
   unitList.forEach(function(u) { unitMap[u] = { masuk: 0, keluar: 0 }; });
 
@@ -975,78 +999,244 @@ function renderRingkasan() {
     var catName = t.kategori || "Lainnya";
     if (t.jenis === "Pemasukan") {
       totalMasukPeriod += nom;
+      countIn++;
       unitMap[t.unit].masuk += nom;
-      if (!catMap[catName]) catMap[catName] = { masuk: 0, keluar: 0 };
-      catMap[catName].masuk += nom;
+      catInMap[catName] = (catInMap[catName] || 0) + nom;
     } else if (t.jenis === "Pengeluaran") {
       totalKeluarPeriod += nom;
+      countOut++;
       unitMap[t.unit].keluar += nom;
-      if (!catMap[catName]) catMap[catName] = { masuk: 0, keluar: 0 };
-      catMap[catName].keluar += nom;
+      catOutMap[catName] = (catOutMap[catName] || 0) + nom;
     }
   });
 
-  var surplus = totalMasukPeriod - totalKeluarPeriod;
-  var pendingCount = state.transaksi.filter(function(t) { return t.status === "Pending"; }).length;
   var shortMonths = {
     "01": "Jan", "02": "Feb", "03": "Mar", "04": "Apr", "05": "Mei", "06": "Jun",
     "07": "Jul", "08": "Agu", "09": "Sep", "10": "Okt", "11": "Nov", "12": "Des"
   };
   var labelPeriode = year
     ? (month ? (shortMonths[month] || month) + " " + year : "Tahun " + year)
-    : (month ? "Bulan " + (shortMonths[month] || month) : "Semua");
+    : (month ? "Bulan " + (shortMonths[month] || month) : "Semua Periode");
+
+  return {
+    isBendahara: isBendahara,
+    labelPeriode: labelPeriode,
+    totalSaldoSemua: totalSaldoSemua,
+    totalSaldoSah: totalSaldoSah,
+    wallets: wallets,
+    totalMasukPeriod: totalMasukPeriod,
+    totalKeluarPeriod: totalKeluarPeriod,
+    countIn: countIn,
+    countOut: countOut,
+    surplus: totalMasukPeriod - totalKeluarPeriod,
+    unitMap: unitMap,
+    catInMap: catInMap,
+    catOutMap: catOutMap
+  };
+}
+
+function renderRingkasan() {
+  var d = computeRingkasanData();
+  var pendingCount = state.transaksi.filter(function(t) { return t.status === "Pending"; }).length;
+
+  // 1. Kartu KPI Utama
+  var pendingActionHtml = pendingCount
+    ? '<div class="stat-sub"><button type="button" class="link-inline-btn" onclick="jumpToPendingLaporan()" style="font-size:11.5px; color:#b45309;">' + pendingCount + " transaksi Pending &rarr;</button></div>"
+    : "";
 
   document.getElementById("summaryCards").innerHTML =
-    '<div class="stat-card">' +
-      '<div class="stat-label">Total Saldo</div>' +
-      '<div class="stat-value text-blue">' + formatRp(totalSaldoSemua) + "</div>" +
-      (totalSaldoSah !== totalSaldoSemua ? '<div class="stat-sub">Sah: ' + formatRp(totalSaldoSah) + "</div>" : "") +
+    '<div class="stat-card accent-blue">' +
+      '<div class="stat-card-top"><div class="stat-label">Total Saldo Kas</div><span class="stat-icon" style="background:#e0f2fe; color:#0284c7;"><i class="fa-solid fa-wallet"></i></span></div>' +
+      '<div class="stat-value text-blue">' + formatRp(d.totalSaldoSemua) + "</div>" +
+      (d.totalSaldoSah !== d.totalSaldoSemua ? '<div class="stat-sub">Disetujui: ' + formatRp(d.totalSaldoSah) + "</div>" : '<div class="stat-sub">Semua dompet aktif</div>') +
     "</div>" +
-    '<div class="stat-card">' +
-      '<div class="stat-label">Pemasukan (' + labelPeriode + ")</div>" +
-      '<div class="stat-value text-green">' + formatRp(totalMasukPeriod) + "</div>" +
+    '<div class="stat-card accent-green">' +
+      '<div class="stat-card-top"><div class="stat-label">Masuk (' + escapeHtml(d.labelPeriode) + ')</div><span class="stat-icon" style="background:#dcfce7; color:#059669;"><i class="fa-solid fa-arrow-down"></i></span></div>' +
+      '<div class="stat-value text-green">' + formatRp(d.totalMasukPeriod) + "</div>" +
+      '<div class="stat-sub">' + d.countIn + " transaksi pemasukan</div>" +
     "</div>" +
-    '<div class="stat-card">' +
-      '<div class="stat-label">Pengeluaran (' + labelPeriode + ")</div>" +
-      '<div class="stat-value text-red">' + formatRp(totalKeluarPeriod) + "</div>" +
+    '<div class="stat-card accent-red">' +
+      '<div class="stat-card-top"><div class="stat-label">Keluar (' + escapeHtml(d.labelPeriode) + ')</div><span class="stat-icon" style="background:#fee2e2; color:#dc2626;"><i class="fa-solid fa-arrow-up"></i></span></div>' +
+      '<div class="stat-value text-red">' + formatRp(d.totalKeluarPeriod) + "</div>" +
+      '<div class="stat-sub">' + d.countOut + " transaksi pengeluaran</div>" +
     "</div>" +
-    '<div class="stat-card">' +
-      '<div class="stat-label">Selisih</div>' +
-      '<div class="stat-value ' + (surplus >= 0 ? "text-green" : "text-red") + '">' + formatRp(surplus) + "</div>" +
-      (pendingCount ? '<div class="stat-sub">' + pendingCount + " pending</div>" : "") +
+    '<div class="stat-card ' + (d.surplus >= 0 ? "accent-green" : "accent-amber") + '">' +
+      '<div class="stat-card-top"><div class="stat-label">Surplus / Selisih</div><span class="stat-icon" style="background:#f1f5f9; color:#334155;"><i class="fa-solid fa-scale-balanced"></i></span></div>' +
+      '<div class="stat-value ' + (d.surplus >= 0 ? "text-green" : "text-red") + '">' + (d.surplus > 0 ? "+" : "") + formatRp(d.surplus) + "</div>" +
+      (pendingActionHtml || '<div class="stat-sub">Masuk dikurangi keluar</div>') +
     "</div>";
 
-  var unitRowsHtml = "";
-  Object.keys(unitMap).forEach(function(u) {
-    var m = unitMap[u].masuk;
-    var k = unitMap[u].keluar;
-    var net = m - k;
-    unitRowsHtml +=
-      "<tr>" +
-        '<td data-label="Unit"><strong>' + escapeHtml(u) + "</strong></td>" +
-        '<td data-label="Pemasukan" class="text-green num-col">' + formatRp(m) + "</td>" +
-        '<td data-label="Pengeluaran" class="text-red num-col">' + formatRp(k) + "</td>" +
-        '<td data-label="Selisih" class="num-col ' + (net >= 0 ? "text-green" : "text-red") + '"><strong>' + formatRp(net) + "</strong></td>" +
-      "</tr>";
-  });
-  document.getElementById("unitTableBody").innerHTML = unitRowsHtml;
-
-  var catKeys = Object.keys(catMap).sort(function(a, b) {
-    return (catMap[b].keluar + catMap[b].masuk) - (catMap[a].keluar + catMap[a].masuk);
-  });
-  var catRowsHtml = "";
-  catKeys.forEach(function(c) {
-    catRowsHtml +=
-      "<tr>" +
-        '<td data-label="Kategori"><strong>' + escapeHtml(c) + "</strong></td>" +
-        '<td data-label="Pemasukan" class="text-green num-col">' + (catMap[c].masuk ? formatRp(catMap[c].masuk) : "-") + "</td>" +
-        '<td data-label="Pengeluaran" class="text-red num-col">' + (catMap[c].keluar ? formatRp(catMap[c].keluar) : "-") + "</td>" +
-      "</tr>";
-  });
-  var catBodyEl = document.getElementById("categoryTableBody");
-  if (catBodyEl) {
-    catBodyEl.innerHTML = catRowsHtml || '<tr><td colspan="3" style="text-align:center; color:var(--muted);">Belum ada transaksi pada periode ini.</td></tr>';
+  // 2. Kartu Grid Saldo Rekening & Kas
+  var walletCard = document.getElementById("ringkasanWalletCard");
+  if (walletCard) {
+    walletCard.classList.toggle("hidden", !d.isBendahara && state.dompet.length <= 1);
   }
+  var totalPillEl = document.getElementById("walletTotalPill");
+  if (totalPillEl) {
+    totalPillEl.textContent = "Total: " + formatRp(d.totalSaldoSemua);
+  }
+  var walletGridEl = document.getElementById("walletGridBody");
+  if (walletGridEl) {
+    if (!d.wallets.length) {
+      walletGridEl.innerHTML = '<div style="color:var(--muted); font-size:13px;">Belum ada data dompet.</div>';
+    } else {
+      walletGridEl.innerHTML = d.wallets.map(function(w) {
+        var isBank = /rekening|bank|bsi/i.test(w.nama);
+        return (
+          '<div class="wallet-item">' +
+            '<div class="wallet-item-left">' +
+              '<span class="wallet-icon ' + (isBank ? "bank" : "cash") + '"><i class="fa-solid ' + (isBank ? "fa-building-columns" : "fa-wallet") + '"></i></span>' +
+              '<div style="min-width:0;">' +
+                '<div class="wallet-name">' + escapeHtml(w.nama) + "</div>" +
+                '<div class="wallet-unit">' + escapeHtml(w.unit) + "</div>" +
+              "</div>" +
+            "</div>" +
+            '<div class="wallet-bal ' + (w.akhir < 0 ? "text-red" : "") + '">' +
+              formatRp(w.akhir) +
+              (w.saldoSah !== w.akhir ? '<div style="font-size:11px; font-weight:500; color:var(--muted);">Sah: ' + formatRp(w.saldoSah) + "</div>" : "") +
+            "</div>" +
+          "</div>"
+        );
+      }).join("");
+    }
+  }
+
+  // 3. Rekap per Unit (hanya tampilkan unit aktif agar tidak ramai baris nol, plus catatan unit nol)
+  var activeUnits = [];
+  var zeroUnits = [];
+  Object.keys(d.unitMap).forEach(function(u) {
+    var m = d.unitMap[u].masuk;
+    var k = d.unitMap[u].keluar;
+    if (m > 0 || k > 0) activeUnits.push({ unit: u, masuk: m, keluar: k, net: m - k });
+    else zeroUnits.push(u);
+  });
+  activeUnits.sort(function(a, b) { return (b.masuk + b.keluar) - (a.masuk + a.keluar); });
+
+  var unitRowsHtml = "";
+  activeUnits.forEach(function(it) {
+    unitRowsHtml +=
+      '<tr class="unit-row-click" onclick="jumpToUnitLaporan(\'' + escapeHtml(it.unit) + '\')">' +
+        '<td data-label="Unit"><strong>' + escapeHtml(it.unit) + '</strong> <i class="fa-solid fa-chevron-right" style="font-size:10px; color:var(--muted);"></i></td>' +
+        '<td data-label="Pemasukan" class="text-green num-col">' + (it.masuk ? formatRp(it.masuk) : "-") + "</td>" +
+        '<td data-label="Pengeluaran" class="text-red num-col">' + (it.keluar ? formatRp(it.keluar) : "-") + "</td>" +
+        '<td data-label="Selisih" class="num-col ' + (it.net >= 0 ? "text-green" : "text-red") + '"><strong>' + formatRp(it.net) + "</strong></td>" +
+      "</tr>";
+  });
+  if (activeUnits.length > 1) {
+    unitRowsHtml +=
+      '<tr style="background:#f8fafc; font-weight:700;">' +
+        '<td data-label="Unit">TOTAL (' + activeUnits.length + " Unit Aktif)</td>" +
+        '<td data-label="Pemasukan" class="text-green num-col">' + formatRp(d.totalMasukPeriod) + "</td>" +
+        '<td data-label="Pengeluaran" class="text-red num-col">' + formatRp(d.totalKeluarPeriod) + "</td>" +
+        '<td data-label="Selisih" class="num-col ' + (d.surplus >= 0 ? "text-green" : "text-red") + '">' + formatRp(d.surplus) + "</td>" +
+      "</tr>";
+  }
+  document.getElementById("unitTableBody").innerHTML = unitRowsHtml || '<tr><td colspan="4" style="text-align:center; color:var(--muted);">Belum ada arus kas unit pada periode ini.</td></tr>';
+  var zeroNoteEl = document.getElementById("unitZeroNote");
+  if (zeroNoteEl) {
+    if (zeroUnits.length && activeUnits.length) {
+      zeroNoteEl.textContent = "Belum ada transaksi periode ini: " + zeroUnits.join(", ");
+      zeroNoteEl.classList.remove("hidden");
+    } else {
+      zeroNoteEl.classList.add("hidden");
+    }
+  }
+
+  // 4. Rincian Pos Masuk & Biaya dengan Progress Bar Proporsi
+  var catWrapEl = document.getElementById("categorySummaryWrap");
+  if (catWrapEl) {
+    var buildCatList = function(mapObj, totalSum, clsName) {
+      var keys = Object.keys(mapObj).sort(function(a, b) { return mapObj[b] - mapObj[a]; });
+      if (!keys.length) return '<div style="font-size:13px; color:var(--muted); padding:6px 0;">Belum ada data.</div>';
+      return keys.map(function(k) {
+        var val = mapObj[k];
+        var pct = totalSum > 0 ? Math.round((val / totalSum) * 100) : 0;
+        return (
+          '<div class="cat-bar-item">' +
+            '<div class="cat-bar-head">' +
+              '<span><strong>' + escapeHtml(k) + '</strong> <span style="color:var(--muted); font-size:11.5px;">(' + pct + "%)</span></span>" +
+              '<span class="' + (clsName === "in" ? "text-green" : "text-red") + '" style="font-weight:700; white-space:nowrap;">' + formatRp(val) + "</span>" +
+            "</div>" +
+            '<div class="cat-bar-track"><div class="cat-bar-fill ' + clsName + '" style="width:' + Math.max(pct, 3) + '%;"></div></div>' +
+          "</div>"
+        );
+      }).join("");
+    };
+
+    var hasIn = Object.keys(d.catInMap).length > 0;
+    var hasOut = Object.keys(d.catOutMap).length > 0;
+    if (!hasIn && !hasOut) {
+      catWrapEl.innerHTML = '<div style="text-align:center; color:var(--muted); font-size:13px; padding:10px 0;">Belum ada transaksi pada periode ini.</div>';
+    } else {
+      catWrapEl.innerHTML =
+        '<div class="cat-split-grid">' +
+          '<div>' +
+            '<div class="cat-col-title text-green"><span>Pos Pemasukan</span><span>' + formatRp(d.totalMasukPeriod) + "</span></div>" +
+            buildCatList(d.catInMap, d.totalMasukPeriod, "in") +
+          "</div>" +
+          '<div>' +
+            '<div class="cat-col-title text-red"><span>Pos Pengeluaran</span><span>' + formatRp(d.totalKeluarPeriod) + "</span></div>" +
+            buildCatList(d.catOutMap, d.totalKeluarPeriod, "out") +
+          "</div>" +
+        "</div>";
+    }
+  }
+}
+
+function printRingkasanA4() {
+  var d = computeRingkasanData();
+  var namaYayasan = (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN) || "Yayasan Ash Shalihin";
+
+  var walletRows = d.wallets.map(function(w) {
+    return "<tr><td>" + escapeHtml(w.nama) + "</td><td>" + escapeHtml(w.unit) + '</td><td class="num-col"><strong>' + formatRp(w.akhir) + "</strong></td></tr>";
+  }).join("");
+
+  var unitRows = "";
+  if (d.isBendahara) {
+    Object.keys(d.unitMap).forEach(function(u) {
+      var m = d.unitMap[u].masuk;
+      var k = d.unitMap[u].keluar;
+      if (m > 0 || k > 0) {
+        unitRows += "<tr><td>" + escapeHtml(u) + '</td><td class="num-col text-green">' + formatRp(m) + '</td><td class="num-col text-red">' + formatRp(k) + '</td><td class="num-col"><strong>' + formatRp(m - k) + "</strong></td></tr>";
+      }
+    });
+  }
+
+  var catRows = "";
+  var allCats = {};
+  Object.keys(d.catInMap).forEach(function(k) { allCats[k] = { m: d.catInMap[k], k: 0 }; });
+  Object.keys(d.catOutMap).forEach(function(k) {
+    if (!allCats[k]) allCats[k] = { m: 0, k: 0 };
+    allCats[k].k = d.catOutMap[k];
+  });
+  Object.keys(allCats).sort(function(a, b) {
+    return (allCats[b].m + allCats[b].k) - (allCats[a].m + allCats[a].k);
+  }).forEach(function(k) {
+    catRows += "<tr><td>" + escapeHtml(k) + '</td><td class="num-col text-green">' + (allCats[k].m ? formatRp(allCats[k].m) : "-") + '</td><td class="num-col text-red">' + (allCats[k].k ? formatRp(allCats[k].k) : "-") + "</td></tr>";
+  });
+
+  var html =
+    '<div class="print-header">' +
+      '<h2 style="font-size:16px; margin-bottom:2px;">' + escapeHtml(namaYayasan.toUpperCase()) + "</h2>" +
+      '<div style="font-size:12px; color:#475569;">Ringkasan Posisi Kas &amp; Arus Kas &bull; Periode: <strong>' + escapeHtml(d.labelPeriode) + "</strong> &bull; Dicetak: " + escapeHtml(formatTanggalIndo(todayISO())) + "</div>" +
+    "</div>" +
+    '<div class="print-kpi-row">' +
+      '<div class="print-kpi"><div class="print-kpi-label">Total Saldo Kas</div><div class="print-kpi-val text-blue">' + formatRp(d.totalSaldoSemua) + "</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Pemasukan</div><div class="print-kpi-val text-green">' + formatRp(d.totalMasukPeriod) + "</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Pengeluaran</div><div class="print-kpi-val text-red">' + formatRp(d.totalKeluarPeriod) + "</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Surplus / Selisih</div><div class="print-kpi-val">' + formatRp(d.surplus) + "</div></div>" +
+    "</div>" +
+    '<h3 style="font-size:13px; margin:12px 0 6px;">Saldo Rekening &amp; Kas Saat Ini</h3>' +
+    '<table><thead><tr><th>Dompet / Rekening</th><th>Unit</th><th class="num-col">Saldo</th></tr></thead><tbody>' +
+      (walletRows || '<tr><td colspan="3">Tidak ada dompet.</td></tr>') +
+    "</tbody></table>" +
+    (unitRows ? '<h3 style="font-size:13px; margin:14px 0 6px;">Arus Kas per Unit</h3><table><thead><tr><th>Unit</th><th class="num-col">Pemasukan</th><th class="num-col">Pengeluaran</th><th class="num-col">Selisih</th></tr></thead><tbody>' + unitRows + "</tbody></table>" : "") +
+    '<h3 style="font-size:13px; margin:14px 0 6px;">Rincian Pos Masuk &amp; Biaya</h3>' +
+    '<table><thead><tr><th>Kategori</th><th class="num-col">Pemasukan</th><th class="num-col">Pengeluaran</th></tr></thead><tbody>' +
+      (catRows || '<tr><td colspan="3">Belum ada transaksi.</td></tr>') +
+    "</tbody></table>";
+
+  openPrintPreviewModal(html, "Preview Ringkasan Kas (A4)", "Periode: " + d.labelPeriode);
 }
 
 function formatTanggalIndo(iso) {
