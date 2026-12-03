@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203d">
+  <link rel="stylesheet" href="style.css?v=20261203e">
 </head>
 <body>
 
@@ -401,15 +401,12 @@
       <!-- TAB AMBULANCE 2: KAS OPERASIONAL AMBULANCE -->
       <section id="tabAmbKeluar" class="tab-panel hidden">
         <div class="card" style="padding:12px;">
-          <div class="jenis-switch" style="margin-bottom:10px;">
+          <div class="jenis-switch" style="grid-template-columns:1fr 1fr; margin-bottom:10px;">
             <div class="jenis-opt active-keluar" id="ambOptKeluar" onclick="setAmbCashMode('Pengeluaran')">
               <i class="fa-solid fa-arrow-up"></i> Keluar
             </div>
             <div class="jenis-opt" id="ambOptMasuk" onclick="setAmbCashMode('Pemasukan')">
               <i class="fa-solid fa-arrow-down"></i> Masuk
-            </div>
-            <div class="jenis-opt" id="ambOptSetor" onclick="setAmbCashMode('Mutasi')">
-              <i class="fa-solid fa-building-columns"></i> Setor
             </div>
           </div>
 
@@ -436,10 +433,6 @@
               <label for="ambCashTanggal">Tanggal</label>
               <input type="date" id="ambCashTanggal" required>
             </div>
-            <div class="form-group hidden" id="ambSetorTargetWrap" style="margin-bottom:8px;">
-              <label for="ambCashTarget">Setor Ke Rekening / Bendahara</label>
-              <select id="ambCashTarget"></select>
-            </div>
             <div class="form-group hidden" id="ambCashPenerimaWrap" style="margin-bottom:8px;">
               <label for="ambCashPenerima">Nama Donatur / Pasien (Opsional)</label>
               <input type="text" id="ambCashPenerima" placeholder="misal: Hamba Allah / Kel. Bp Timo">
@@ -453,7 +446,7 @@
               <input type="text" id="ambCashKet" required placeholder="contoh: Beli bensin / solar ambulance">
             </div>
             <div class="form-group" style="margin-bottom:10px;">
-              <label for="ambCashBukti">Foto Nota / Bukti Transfer (Opsional)</label>
+              <label for="ambCashBukti">Foto Nota (Opsional)</label>
               <input type="file" id="ambCashBukti" accept="image/*" onchange="previewAmbBukti(this)">
               <div id="ambCashPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
                 <img id="ambCashPreviewImg" alt="Preview nota" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
@@ -1013,7 +1006,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "bendahara";</script>
-  <script src="config.js?v=20261203d"></script>
-  <script src="app.js?v=20261203d"></script>
+  <script src="config.js?v=20261203e"></script>
+  <script src="app.js?v=20261203e"></script>
 </body>
 </html>
