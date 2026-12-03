@@ -1164,7 +1164,7 @@ function renderSettings() {
       "<tr>" +
         '<td data-label="Nama Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
         '<td data-label="Unit Terkait">' + escapeHtml(d.unit_terkait) + "</td>" +
-        '<td data-label="Saldo Awal (Rp)" class="cell-stack"><input type="number" inputmode="numeric" id="saldoAwal-' + escapeHtml(d.id) + '" value="' + Number(d.saldo_awal || 0) + '"></td>' +
+        '<td data-label="Saldo Awal (Rp)" class="cell-stack"><input type="number" inputmode="decimal" step="any" id="saldoAwal-' + escapeHtml(d.id) + '" value="' + Number(d.saldo_awal || 0) + '"></td>' +
         '<td data-label="Simpan"><button class="btn btn-dark btn-sm" onclick="saveSaldoAwal(\'' + escapeHtml(d.id) + '\')">Simpan</button></td>' +
       "</tr>";
   });
