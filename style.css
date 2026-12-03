@@ -1061,3 +1061,31 @@ th {
 .badge-amb-emg { background: #fee2e2; color: #b91c1c; }
 .badge-amb-info { background: #e0f2fe; color: #0369a1; }
 .badge-amb-sos { background: #dcfce7; color: #15803d; }
+
+.amb-pill-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.amb-stat-pill {
+  background: #f1f5f9;
+  color: #334155;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.amb-km-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}

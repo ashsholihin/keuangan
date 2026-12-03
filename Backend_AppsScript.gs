@@ -17,6 +17,7 @@ var SHEET_TRANSAKSI = "Transaksi";
 var SHEET_PENERIMA = "Penerima_Bantuan";
 var SHEET_REKAP = "Rekap_Otomatis";
 var SHEET_AMBULANCE = "Log_Ambulance";
+var SHEET_KM_AMBULANCE = "Km_Ambulance";
 var DRIVE_FOLDER_NAME = "Bukti_Keuangan_Yayasan";
 
 var DEFAULT_UNITS = [
@@ -121,8 +122,9 @@ function setupSpreadsheet() {
     formatHeader(sPen, 6);
   }
 
-  // 5. Sheet Log_Ambulance
+  // 5. Sheet Log_Ambulance & Km_Ambulance
   ensureAmbulanceSheet(ss);
+  ensureKmAmbulanceSheet(ss);
 
   // 6. Sheet Rekap_Otomatis (dinamis mengikuti jumlah dompet)
   rebuildRekapSheet(ss);
@@ -152,6 +154,25 @@ function ensureAmbulanceSheet(ss) {
     formatHeader(sAmb, 10);
   }
   return sAmb;
+}
+
+function ensureKmAmbulanceSheet(ss) {
+  var sKm = ss.getSheetByName(SHEET_KM_AMBULANCE);
+  if (!sKm) {
+    sKm = ss.insertSheet(SHEET_KM_AMBULANCE);
+    sKm.appendRow([
+      "id",
+      "waktu_input",
+      "bulan",
+      "km_awal",
+      "km_akhir",
+      "total_km",
+      "catatan",
+      "diinput_oleh"
+    ]);
+    formatHeader(sKm, 8);
+  }
+  return sKm;
 }
 
 function rebuildRekapSheet(ss) {
@@ -285,8 +306,9 @@ function ensureReady() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss.getSheetByName(SHEET_USERS) || !ss.getSheetByName(SHEET_TRANSAKSI)) {
     setupSpreadsheet();
-  } else if (!ss.getSheetByName(SHEET_AMBULANCE)) {
-    ensureAmbulanceSheet(ss);
+  } else {
+    if (!ss.getSheetByName(SHEET_AMBULANCE)) ensureAmbulanceSheet(ss);
+    if (!ss.getSheetByName(SHEET_KM_AMBULANCE)) ensureKmAmbulanceSheet(ss);
   }
 }
 
@@ -471,6 +493,7 @@ function doPost(e) {
 
       var canSeeAmb = authUser.role === "bendahara" || authUser.unit === "Ambulance";
       var logAmbulance = canSeeAmb ? sheetToObjects(SHEET_AMBULANCE) : [];
+      var kmAmbulance = canSeeAmb ? sheetToObjects(SHEET_KM_AMBULANCE) : [];
 
       return jsonResponse({
         ok: true,
@@ -479,6 +502,7 @@ function doPost(e) {
         allDompetNames: allDompetNames,
         transaksi: transaksi,
         log_ambulance: logAmbulance,
+        km_ambulance: kmAmbulance,
         penerima: penerima,
         users: users,
         units: DEFAULT_UNITS
@@ -788,6 +812,57 @@ function doPost(e) {
         }
       }
       return jsonResponse({ ok: false, error: "Data giat tidak ditemukan." });
+    }
+
+    if (action === "saveKmAmbulance") {
+      if (authUser.role !== "bendahara" && authUser.unit !== "Ambulance") {
+        return jsonResponse({ ok: false, error: "Akses khusus PJ Ambulance / Bendahara." });
+      }
+      var kmP = body.payload || {};
+      var bulanKm = String(kmP.bulan || "").trim().slice(0, 7);
+      var kmAwal = Number(kmP.km_awal || 0);
+      var kmAkhir = Number(kmP.km_akhir || 0);
+      var totalKm = Number(kmP.total_km || 0);
+      if (!/^\d{4}-\d{2}$/.test(bulanKm)) {
+        return jsonResponse({ ok: false, error: "Format bulan KM wajib YYYY-MM." });
+      }
+      if (totalKm <= 0 && kmAkhir > kmAwal && kmAwal >= 0) {
+        totalKm = kmAkhir - kmAwal;
+      }
+      if (isNaN(totalKm) || totalKm < 0) {
+        return jsonResponse({ ok: false, error: "Total KM tidak valid." });
+      }
+
+      var ssKm = SpreadsheetApp.getActiveSpreadsheet();
+      var tzKm = ssKm.getSpreadsheetTimeZone();
+      var waktuKm = Utilities.formatDate(new Date(), tzKm, "yyyy-MM-dd HH:mm:ss");
+      var sKm = ensureKmAmbulanceSheet(ssKm);
+      var kmRows = sheetToObjects(SHEET_KM_AMBULANCE);
+
+      for (var kr = 0; kr < kmRows.length; kr++) {
+        if (String(kmRows[kr].bulan || "").slice(0, 7) === bulanKm) {
+          var rowIdx = kmRows[kr]._row;
+          sKm.getRange(rowIdx, 2).setValue(waktuKm);
+          sKm.getRange(rowIdx, 3).setNumberFormat("@").setValue(bulanKm);
+          sKm.getRange(rowIdx, 4, 1, 5).setValues([[kmAwal, kmAkhir, totalKm, kmP.catatan || "", authUser.nama]]);
+          return jsonResponse({ ok: true, id: kmRows[kr].id, updated: true });
+        }
+      }
+
+      var newKmId = "KM-" + bulanKm.replace("-", "") + "-" + Math.floor(100 + Math.random() * 900);
+      var targetRow = sKm.getLastRow() + 1;
+      sKm.getRange(targetRow, 3).setNumberFormat("@");
+      sKm.getRange(targetRow, 1, 1, 8).setValues([[
+        newKmId,
+        waktuKm,
+        bulanKm,
+        kmAwal,
+        kmAkhir,
+        totalKm,
+        kmP.catatan || "",
+        authUser.nama
+      ]]);
+      return jsonResponse({ ok: true, id: newKmId, updated: false });
     }
 
     return jsonResponse({ ok: false, error: "Aksi tidak dikenali: " + action });

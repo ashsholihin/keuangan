@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203f">
+  <link rel="stylesheet" href="style.css?v=20261203g">
 </head>
 <body>
 
@@ -384,15 +384,55 @@
         </div>
 
         <div class="card" style="padding:12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <strong style="font-size:14px;"><i class="fa-solid fa-list-check"></i> Riwayat Giat (<span id="ambMonthCount">0</span>)</strong>
-            <div style="display:flex; gap:6px; align-items:center;">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               <input type="month" id="ambFilterMonth" onchange="renderAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;">
               <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('ambFilterMonth', 'ambWaOutput')">
                 <i class="fa-brands fa-whatsapp"></i> Salin WA
               </button>
             </div>
           </div>
+
+          <div id="ambGiatSummaryPills" class="amb-pill-wrap" style="margin-bottom:8px;"></div>
+
+          <div class="amb-km-strip" id="ambKmStrip">
+            <div>
+              <i class="fa-solid fa-gauge-high text-blue"></i>
+              <span style="font-size:12.5px; color:var(--muted);">KM Bulan Ini:</span>
+              <strong id="ambKmDisplay" style="font-size:13px;">Belum dicatat</strong>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleAmbKmForm()">
+              <i class="fa-solid fa-pen"></i> Catat KM
+            </button>
+          </div>
+
+          <form id="ambKmFormWrap" class="hidden" onsubmit="submitAmbKm(event)" style="margin-bottom:10px; padding:10px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;">
+            <div class="form-row-2" style="margin-bottom:6px;">
+              <div>
+                <label for="ambKmAwal" style="font-size:11.5px; font-weight:600; color:var(--muted);">KM Awal (Opsional)</label>
+                <input type="number" id="ambKmAwal" inputmode="numeric" min="0" placeholder="misal: 124000" oninput="calcAmbKmTotal()">
+              </div>
+              <div>
+                <label for="ambKmAkhir" style="font-size:11.5px; font-weight:600; color:var(--muted);">KM Akhir (Opsional)</label>
+                <input type="number" id="ambKmAkhir" inputmode="numeric" min="0" placeholder="misal: 125450" oninput="calcAmbKmTotal()">
+              </div>
+            </div>
+            <div class="form-row-2" style="margin-bottom:8px;">
+              <div>
+                <label for="ambKmTotal" style="font-size:11.5px; font-weight:600; color:var(--muted);">Total Jarak (KM)</label>
+                <input type="number" id="ambKmTotal" inputmode="numeric" min="0" required placeholder="misal: 1450">
+              </div>
+              <div>
+                <label for="ambKmCatatan" style="font-size:11.5px; font-weight:600; color:var(--muted);">Catatan (Opsional)</label>
+                <input type="text" id="ambKmCatatan" placeholder="misal: Ganti oli @ 125rb">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-blue btn-sm btn-block" id="btnAmbSaveKm">
+              <i class="fa-solid fa-save"></i> Simpan KM Bulanan
+            </button>
+          </form>
+
           <textarea id="ambWaOutput" rows="8" class="hidden" style="margin-bottom:10px;"></textarea>
           <div id="ambLogList"></div>
         </div>
@@ -779,15 +819,17 @@
         </div>
 
         <div id="lapAmbCard" class="card hidden no-print" style="padding:14px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <strong style="font-size:15px;"><i class="fa-solid fa-truck-medical text-red"></i> Log Giat Ambulance (<span id="bendAmbMonthCount">0</span>)</strong>
-            <div style="display:flex; gap:6px; align-items:center;">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               <input type="month" id="bendAmbMonth" onchange="renderBendAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;">
               <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('bendAmbMonth', 'bendAmbWaOutput')">
                 <i class="fa-brands fa-whatsapp"></i> Salin WA
               </button>
             </div>
           </div>
+          <div id="bendAmbSummaryPills" class="amb-pill-wrap" style="margin-bottom:8px;"></div>
+          <div id="bendAmbYearlyBox" class="amb-km-strip" style="margin-bottom:10px;"></div>
           <textarea id="bendAmbWaOutput" rows="8" class="hidden" style="margin-bottom:10px;"></textarea>
           <div id="bendAmbLogList"></div>
         </div>
@@ -1006,7 +1048,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "depot";</script>
-  <script src="config.js?v=20261203f"></script>
-  <script src="app.js?v=20261203f"></script>
+  <script src="config.js?v=20261203g"></script>
+  <script src="app.js?v=20261203g"></script>
 </body>
 </html>

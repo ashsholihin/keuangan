@@ -34,6 +34,7 @@ var state = {
   allDompetNames: [],
   transaksi: [],
   logAmbulance: [],
+  kmAmbulance: [],
   penerima: [],
   users: [],
   units: [],
@@ -334,6 +335,10 @@ async function loadDashboard() {
     state.logAmbulance = (data.log_ambulance || []).map(function(g) {
       g.tanggal = normalizeDateISO(g.tanggal);
       return g;
+    });
+    state.kmAmbulance = (data.km_ambulance || []).map(function(k) {
+      k.bulan = String(k.bulan || "").slice(0, 7);
+      return k;
     });
     state.penerima = data.penerima || [];
     state.users = data.users || [];
@@ -2672,18 +2677,100 @@ function buildAmbLogListHtml(rows) {
   return html;
 }
 
-function renderAmbLog() {
-  var listEl = document.getElementById("ambLogList");
-  var cntEl = document.getElementById("ambMonthCount");
-  if (!listEl) return;
-  var ym = document.getElementById("ambFilterMonth") ? document.getElementById("ambFilterMonth").value : "";
+function getAmbStatsForMonth(ym) {
+  var yearPrefix = ym ? String(ym).slice(0, 4) : todayISO().slice(0, 4);
   var rows = state.logAmbulance.filter(function(g) {
     return !ym || String(g.tanggal).slice(0, 7) === ym;
   }).slice().sort(function(a, b) {
     return String(b.tanggal).localeCompare(String(a.tanggal));
   });
-  if (cntEl) cntEl.textContent = rows.length;
-  listEl.innerHTML = buildAmbLogListHtml(rows);
+
+  var counts = {};
+  rows.forEach(function(g) {
+    var jg = g.jenis_giat || "Lainnya";
+    counts[jg] = (counts[jg] || 0) + 1;
+  });
+
+  var kmRec = state.kmAmbulance.find(function(k) {
+    return String(k.bulan).slice(0, 7) === ym;
+  }) || null;
+
+  var yearGiat = state.logAmbulance.filter(function(g) {
+    return String(g.tanggal).slice(0, 4) === yearPrefix;
+  }).length;
+
+  var yearKm = 0;
+  state.kmAmbulance.forEach(function(k) {
+    if (String(k.bulan).slice(0, 4) === yearPrefix) {
+      yearKm += Number(k.total_km || 0);
+    }
+  });
+
+  return {
+    rows: rows,
+    counts: counts,
+    kmRec: kmRec,
+    yearPrefix: yearPrefix,
+    yearGiat: yearGiat,
+    yearKm: yearKm
+  };
+}
+
+function buildAmbPillsHtml(counts) {
+  var keys = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; });
+  if (!keys.length) return "";
+  return keys.map(function(k) {
+    return '<span class="amb-stat-pill">' + escapeHtml(k) + ": " + counts[k] + "</span>";
+  }).join("");
+}
+
+function formatKmSummary(kmRec) {
+  if (!kmRec || !Number(kmRec.total_km || 0)) return "Belum dicatat";
+  var tot = Number(kmRec.total_km || 0).toLocaleString("id-ID") + " km";
+  var awal = Number(kmRec.km_awal || 0);
+  var akhir = Number(kmRec.km_akhir || 0);
+  if (awal > 0 && akhir > awal) {
+    tot += " (" + awal.toLocaleString("id-ID") + " &rarr; " + akhir.toLocaleString("id-ID") + ")";
+  }
+  return tot;
+}
+
+function renderAmbKmPanel(ym, kmRec) {
+  var dispEl = document.getElementById("ambKmDisplay");
+  if (dispEl) {
+    dispEl.innerHTML = formatKmSummary(kmRec) +
+      (kmRec && kmRec.catatan ? ' <span style="font-weight:400; color:var(--muted);">(' + escapeHtml(kmRec.catatan) + ")</span>" : "");
+  }
+  var awalEl = document.getElementById("ambKmAwal");
+  var akhirEl = document.getElementById("ambKmAkhir");
+  var totEl = document.getElementById("ambKmTotal");
+  var catEl = document.getElementById("ambKmCatatan");
+  if (awalEl) awalEl.value = kmRec && Number(kmRec.km_awal || 0) ? kmRec.km_awal : "";
+  if (akhirEl) akhirEl.value = kmRec && Number(kmRec.km_akhir || 0) ? kmRec.km_akhir : "";
+  if (totEl) totEl.value = kmRec && Number(kmRec.total_km || 0) ? kmRec.total_km : "";
+  if (catEl) catEl.value = kmRec && kmRec.catatan ? kmRec.catatan : "";
+}
+
+function renderAmbLog() {
+  var listEl = document.getElementById("ambLogList");
+  var cntEl = document.getElementById("ambMonthCount");
+  var pillsEl = document.getElementById("ambGiatSummaryPills");
+  if (!listEl) return;
+  var ym = (document.getElementById("ambFilterMonth") && document.getElementById("ambFilterMonth").value) || currentMonthISO();
+  var stats = getAmbStatsForMonth(ym);
+  if (cntEl) cntEl.textContent = stats.rows.length;
+  if (pillsEl) {
+    var pHtml = buildAmbPillsHtml(stats.counts);
+    if (stats.yearGiat > 0 || stats.yearKm > 0) {
+      pHtml += '<span class="amb-stat-pill" style="background:#eff6ff; color:#1d4ed8;">Tahun ' +
+        escapeHtml(stats.yearPrefix) + ": " + stats.yearGiat + " giat" +
+        (stats.yearKm > 0 ? " &middot; " + stats.yearKm.toLocaleString("id-ID") + " km" : "") +
+        "</span>";
+    }
+    pillsEl.innerHTML = pHtml;
+  }
+  renderAmbKmPanel(ym, stats.kmRec);
+  listEl.innerHTML = buildAmbLogListHtml(stats.rows);
 }
 
 function renderBendAmbLog() {
@@ -2691,15 +2778,65 @@ function renderBendAmbLog() {
   if (monthEl && !monthEl.value) monthEl.value = currentMonthISO();
   var listEl = document.getElementById("bendAmbLogList");
   var cntEl = document.getElementById("bendAmbMonthCount");
+  var pillsEl = document.getElementById("bendAmbSummaryPills");
+  var yearBox = document.getElementById("bendAmbYearlyBox");
   if (!listEl) return;
-  var ym = monthEl ? monthEl.value : "";
-  var rows = state.logAmbulance.filter(function(g) {
-    return !ym || String(g.tanggal).slice(0, 7) === ym;
-  }).slice().sort(function(a, b) {
-    return String(b.tanggal).localeCompare(String(a.tanggal));
-  });
-  if (cntEl) cntEl.textContent = rows.length;
-  listEl.innerHTML = buildAmbLogListHtml(rows);
+  var ym = (monthEl && monthEl.value) || currentMonthISO();
+  var stats = getAmbStatsForMonth(ym);
+  if (cntEl) cntEl.textContent = stats.rows.length;
+  if (pillsEl) pillsEl.innerHTML = buildAmbPillsHtml(stats.counts);
+  if (yearBox) {
+    yearBox.innerHTML =
+      '<div style="font-size:12.5px;"><span style="color:var(--muted);">KM Bulan Ini:</span> <strong>' + formatKmSummary(stats.kmRec) + "</strong></div>" +
+      '<div style="font-size:12.5px;"><span style="color:var(--muted);">Total ' + escapeHtml(stats.yearPrefix) + ":</span> <strong>" +
+        stats.yearGiat + " giat &middot; " + stats.yearKm.toLocaleString("id-ID") + " km</strong></div>";
+  }
+  listEl.innerHTML = buildAmbLogListHtml(stats.rows);
+}
+
+function toggleAmbKmForm() {
+  var wrap = document.getElementById("ambKmFormWrap");
+  if (wrap) wrap.classList.toggle("hidden");
+}
+
+function calcAmbKmTotal() {
+  var awal = Number(document.getElementById("ambKmAwal").value || 0);
+  var akhir = Number(document.getElementById("ambKmAkhir").value || 0);
+  if (akhir > 0 && akhir >= awal && awal >= 0) {
+    document.getElementById("ambKmTotal").value = akhir - awal;
+  }
+}
+
+async function submitAmbKm(e) {
+  e.preventDefault();
+  var ym = (document.getElementById("ambFilterMonth") && document.getElementById("ambFilterMonth").value) || currentMonthISO();
+  var kmAwal = Number(document.getElementById("ambKmAwal").value || 0);
+  var kmAkhir = Number(document.getElementById("ambKmAkhir").value || 0);
+  var totalKm = Number(document.getElementById("ambKmTotal").value || 0);
+  var catatan = document.getElementById("ambKmCatatan").value.trim();
+
+  var btn = document.getElementById("btnAmbSaveKm");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  try {
+    await apiCall("saveKmAmbulance", {
+      payload: {
+        bulan: ym,
+        km_awal: kmAwal,
+        km_akhir: kmAkhir,
+        total_km: totalKm,
+        catatan: catatan
+      }
+    });
+    showToast("KM bulanan tersimpan!");
+    document.getElementById("ambKmFormWrap").classList.add("hidden");
+    await loadDashboard();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan KM Bulanan';
+  }
 }
 
 async function deleteAmbGiat(id) {
@@ -2867,22 +3004,15 @@ function generateAmbWaText(monthInputId, outputId) {
   var parts = ym.split("-");
   var labelBulan = parts.length === 2 ? monthNames[Number(parts[1]) - 1] + " " + parts[0] : ym;
 
-  var rows = state.logAmbulance.filter(function(g) {
-    return String(g.tanggal).slice(0, 7) === ym;
-  }).slice().sort(function(a, b) {
-    return String(a.tanggal).localeCompare(String(b.tanggal));
-  });
+  var stats = getAmbStatsForMonth(ym);
+  var rows = stats.rows.slice().reverse();
+  var kmRec = stats.kmRec;
+  var hasKm = kmRec && Number(kmRec.total_km || 0) > 0;
 
-  if (!rows.length) {
-    showToast("Belum ada data giat pada bulan " + labelBulan + ".");
+  if (!rows.length && !hasKm) {
+    showToast("Belum ada data giat atau KM pada bulan " + labelBulan + ".");
     return;
   }
-
-  var counts = {};
-  rows.forEach(function(g) {
-    var jg = g.jenis_giat || "Lainnya";
-    counts[jg] = (counts[jg] || 0) + 1;
-  });
 
   var lines = [
     "*Laporan Layanan Ambulance*",
@@ -2891,9 +3021,19 @@ function generateAmbWaText(monthInputId, outputId) {
     "",
     "*Rekap Giat (" + rows.length + " kali):*"
   ];
-  Object.keys(counts).forEach(function(k) {
-    lines.push("- " + k + ": " + counts[k] + " kali");
+  Object.keys(stats.counts).forEach(function(k) {
+    lines.push("- " + k + ": " + stats.counts[k] + " kali");
   });
+  if (hasKm) {
+    var kmLine = "*Total Jarak Tempuh: " + Number(kmRec.total_km).toLocaleString("id-ID") + " km*";
+    var awalKm = Number(kmRec.km_awal || 0);
+    var akhirKm = Number(kmRec.km_akhir || 0);
+    if (awalKm > 0 && akhirKm > awalKm) {
+      kmLine += " (" + awalKm.toLocaleString("id-ID") + " -> " + akhirKm.toLocaleString("id-ID") + ")";
+    }
+    lines.push("", kmLine);
+    if (kmRec.catatan) lines.push("_Catatan KM: " + kmRec.catatan + "_");
+  }
   lines.push("");
   lines.push("*Rincian Perjalanan:*");
   rows.forEach(function(g, idx) {
