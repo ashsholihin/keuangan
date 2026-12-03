@@ -214,6 +214,7 @@ function setGlobalSyncing(active, label) {
   var icon = document.getElementById("refreshTopIcon");
   var btn = document.getElementById("btnRefreshTop");
 
+  document.body.classList.toggle("is-syncing", !!active);
   if (pill) pill.classList.toggle("hidden", !active);
   if (pillTxt && label) pillTxt.textContent = label;
   if (bar) bar.classList.toggle("hidden", !active);
@@ -222,11 +223,11 @@ function setGlobalSyncing(active, label) {
 }
 
 function getApiSyncLabel(action) {
-  if (action === "getDashboard") return "Memuat ulang...";
-  if (String(action).indexOf("delete") === 0) return "Menghapus...";
-  if (action === "verifyTransaksi" || action === "approveBatchTransaksi") return "Memproses...";
-  if (action === "login") return "Masuk...";
-  return "Menyimpan...";
+  if (action === "getDashboard") return "Memuat ulang data...";
+  if (String(action).indexOf("delete") === 0) return "Menghapus data...";
+  if (action === "verifyTransaksi" || action === "approveBatchTransaksi") return "Memverifikasi data...";
+  if (action === "login") return "Memeriksa akun...";
+  return "Menyimpan data...";
 }
 
 async function apiCall(action, extraBody) {
@@ -450,7 +451,6 @@ function logout() {
 }
 
 async function refreshData() {
-  showToast("Memuat ulang data...");
   await loadDashboard();
   showToast("Data berhasil diperbarui.");
 }

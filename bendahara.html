@@ -10,15 +10,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203aa">
+  <link rel="stylesheet" href="style.css?v=20261203ab">
 </head>
 <body>
 
   <!-- LAYAR LOADING AWAL -->
   <div id="loadingScreen" class="auth-screen">
     <div class="loading-box">
-      <div class="loading-spinner" aria-hidden="true"></div>
-      <div class="loading-text">Memuat data</div>
+      <div class="loading-spinner-wrap" aria-hidden="true">
+        <div class="loading-spinner"></div>
+        <div class="loading-spinner-inner"></div>
+      </div>
+      <div class="loading-text">Memuat Data</div>
+      <div class="loading-subtext">Menghubungkan ke server...</div>
+      <div class="loading-bar" aria-hidden="true"><span></span></div>
     </div>
   </div>
 
@@ -76,7 +81,6 @@
         </div>
         <div class="topbar-actions">
           <span class="user-pill" id="userBadge">-</span>
-          <span id="syncPill" class="sync-pill hidden"><i class="fa-solid fa-spinner fa-spin"></i> <span id="syncPillText">Sinkron...</span></span>
           <button type="button" id="btnRefreshTop" class="btn btn-outline btn-icon" onclick="refreshData()" title="Muat ulang data" aria-label="Refresh">
             <i id="refreshTopIcon" class="fa-solid fa-rotate"></i>
           </button>
@@ -87,6 +91,11 @@
       </div>
       <div id="topSyncBar" class="top-sync-bar hidden"></div>
     </header>
+
+    <div id="syncPill" class="sync-pill hidden" role="status" aria-live="polite">
+      <span class="sync-pill-ring" aria-hidden="true"></span>
+      <span id="syncPillText">Menyinkronkan data...</span>
+    </div>
 
     <main class="container">
       <!-- NAVIGASI TAB -->
@@ -1232,7 +1241,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "bendahara";</script>
-  <script src="config.js?v=20261203aa"></script>
-  <script src="app.js?v=20261203aa"></script>
+  <script src="config.js?v=20261203ab"></script>
+  <script src="app.js?v=20261203ab"></script>
 </body>
 </html>
