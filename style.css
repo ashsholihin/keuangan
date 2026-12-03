@@ -1003,6 +1003,150 @@ th {
   display: none;
 }
 
+.print-header {
+  border-bottom: 2px solid #0f172a;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+.print-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.print-kpi {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+.print-kpi-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #64748b;
+  font-weight: 700;
+}
+.print-kpi-val {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.print-sign-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin-top: 28px;
+  page-break-inside: avoid;
+}
+.print-sign-box {
+  text-align: center;
+  font-size: 11.5px;
+}
+.print-sign-space {
+  height: 60px;
+}
+.print-nota-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+.print-nota-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px;
+  page-break-inside: avoid;
+}
+.print-nota-card img {
+  width: 100%;
+  max-height: 290px;
+  object-fit: contain;
+  margin-top: 6px;
+  border-radius: 4px;
+}
+.receipt-box {
+  border: 1.5px solid #0f172a;
+  border-radius: 8px;
+  padding: 18px 20px;
+}
+.receipt-table td {
+  padding: 5px 4px;
+  border-bottom: 1px dashed #cbd5e1;
+}
+
+/* Preview PDF A4 Dialog */
+.a4-preview-overlay {
+  padding: 10px;
+}
+.a4-preview-dialog {
+  width: 100%;
+  max-width: 880px;
+  height: 92vh;
+  background: var(--surface);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+}
+.a4-preview-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.a4-preview-stage {
+  flex: 1;
+  overflow: auto;
+  background: #475569;
+  padding: 16px;
+}
+.a4-paper {
+  width: 210mm;
+  min-width: 720px;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 12mm;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12px;
+  line-height: 1.4;
+  border-radius: 3px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.35);
+}
+.a4-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.a4-paper th,
+.a4-paper td {
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 6px;
+  text-align: left;
+  vertical-align: top;
+}
+.a4-paper th {
+  background: transparent !important;
+  border-bottom: 1.5px solid #0f172a;
+  color: #0f172a;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.a4-paper .num-col {
+  text-align: right;
+  white-space: nowrap;
+}
+.a4-paper .print-page-break {
+  margin: 20px -12mm 14px;
+  border-top: 10px solid #475569;
+  padding-top: 14px;
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -1059,76 +1203,8 @@ th {
     text-align: right;
     white-space: nowrap;
   }
-  .print-header {
-    border-bottom: 2px solid #0f172a;
-    padding-bottom: 8px;
-    margin-bottom: 12px;
-  }
-  .print-kpi-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-  .print-kpi {
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    padding: 7px 10px;
-  }
-  .print-kpi-label {
-    font-size: 10px;
-    text-transform: uppercase;
-    color: #64748b;
-    font-weight: 700;
-  }
-  .print-kpi-val {
-    font-size: 13px;
-    font-weight: 700;
-    margin-top: 2px;
-  }
-  .print-sign-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 40px;
-    margin-top: 28px;
-    page-break-inside: avoid;
-  }
-  .print-sign-box {
-    text-align: center;
-    font-size: 11.5px;
-  }
-  .print-sign-space {
-    height: 60px;
-  }
   .print-page-break {
     page-break-before: always;
-  }
-  .print-nota-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
-  }
-  .print-nota-card {
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 10px;
-    page-break-inside: avoid;
-  }
-  .print-nota-card img {
-    width: 100%;
-    max-height: 290px;
-    object-fit: contain;
-    margin-top: 6px;
-    border-radius: 4px;
-  }
-  .receipt-box {
-    border: 1.5px solid #0f172a;
-    border-radius: 8px;
-    padding: 18px 20px;
-  }
-  .receipt-table td {
-    padding: 5px 4px;
-    border-bottom: 1px dashed #cbd5e1;
   }
 }
 
@@ -1229,4 +1305,64 @@ th {
   margin-bottom: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
+}
+
+/* Modal Preview Foto / Nota */
+.media-preview-card {
+  max-width: 720px;
+}
+
+.media-preview-body {
+  position: relative;
+  min-height: 220px;
+  max-height: 70vh;
+  background: #0f172a;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.media-preview-body img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+
+.media-preview-body iframe {
+  width: 100%;
+  height: 68vh;
+  border: none;
+  background: #ffffff;
+}
+
+.media-preview-loading {
+  color: #e2e8f0;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px;
+}
+
+.link-inline-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  color: #0284c7;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.link-inline-btn:hover {
+  color: #0369a1;
 }

@@ -1099,7 +1099,7 @@ function renderRiwayat() {
     }
 
     var buktiLink = t.bukti_url
-      ? ' &middot; <a href="' + escapeHtml(t.bukti_url) + '" target="_blank" rel="noopener">Nota</a>'
+      ? ' &middot; <button type="button" class="link-inline-btn" onclick="openTrxBuktiPreview(\'' + escapeHtml(t.id) + '\')"><i class="fa-solid fa-image"></i> Nota</button>'
       : "";
 
     var unitPrefix = (isBendahara && !filterUnitVal) ? "[" + escapeHtml(t.unit) + "] " : "";
@@ -2471,13 +2471,91 @@ function generateDepotDailyWaText() {
 // =========================
 // CETAK LAPORAN AKUNTANSI & BUKTI TRANSAKSI
 // =========================
-function getDriveImageUrl(url) {
+function extractDriveFileId(url) {
   if (!url) return "";
-  var m = String(url).match(/\/d\/([a-zA-Z0-9_-]+)/);
-  if (m && m[1]) {
-    return "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w1000";
+  var s = String(url).trim();
+  var m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : "";
+}
+
+function getDriveImageUrl(url, size) {
+  if (!url) return "";
+  var fileId = extractDriveFileId(url);
+  if (fileId) {
+    return "https://drive.google.com/thumbnail?id=" + fileId + "&sz=w" + (size || 1200);
   }
   return url;
+}
+
+function openMediaPreviewModal(url, title, subtitle) {
+  if (!url) {
+    showToast("Tidak ada file foto untuk ditampilkan.");
+    return;
+  }
+  var modal = document.getElementById("mediaPreviewModal");
+  var body = document.getElementById("mediaPreviewBody");
+  var titleEl = document.getElementById("mediaPreviewTitle");
+  var subEl = document.getElementById("mediaPreviewSubtitle");
+  var driveLink = document.getElementById("mediaPreviewDriveLink");
+  if (!modal || !body) return;
+
+  if (titleEl) titleEl.textContent = title || "Preview Foto";
+  if (subEl) subEl.textContent = subtitle || "";
+  if (driveLink) driveLink.href = url;
+
+  body.innerHTML = '<div class="media-preview-loading"><i class="fa-solid fa-spinner fa-spin" style="font-size:20px;"></i><span>Memuat preview...</span></div>';
+  modal.classList.remove("hidden");
+
+  var fileId = extractDriveFileId(url);
+  var img = document.createElement("img");
+  img.alt = title || "Preview Foto";
+  var attempt = 0;
+  var candidates = fileId
+    ? [
+        "https://drive.google.com/thumbnail?id=" + fileId + "&sz=w1600",
+        "https://lh3.googleusercontent.com/d/" + fileId + "=w1600"
+      ]
+    : [url];
+
+  img.onload = function() {
+    body.innerHTML = "";
+    body.appendChild(img);
+  };
+  img.onerror = function() {
+    attempt++;
+    if (attempt < candidates.length) {
+      img.src = candidates[attempt];
+    } else if (fileId) {
+      var ifr = document.createElement("iframe");
+      ifr.src = "https://drive.google.com/file/d/" + fileId + "/preview";
+      ifr.setAttribute("allow", "autoplay");
+      body.innerHTML = "";
+      body.appendChild(ifr);
+    } else {
+      body.innerHTML = '<div class="media-preview-loading"><i class="fa-solid fa-triangle-exclamation"></i><span>Preview gagal dimuat di sini. Gunakan tombol "Buka File Asli" di bawah.</span></div>';
+    }
+  };
+  img.src = candidates[0];
+}
+
+function openAmbFotoPreview(id) {
+  var g = (state.logAmbulance || []).find(function(x) { return x.id === id; });
+  if (!g || !g.foto_url) {
+    showToast("Foto giat tidak ditemukan.");
+    return;
+  }
+  var sub = formatTanggalIndo(g.tanggal) + (g.tujuan ? " • " + g.tujuan : "");
+  openMediaPreviewModal(g.foto_url, "Foto Giat: " + (g.jenis_giat || "Ambulance"), sub);
+}
+
+function openTrxBuktiPreview(id) {
+  var t = (state.transaksi || []).find(function(x) { return x.id === id; });
+  if (!t || !t.bukti_url) {
+    showToast("Foto nota tidak ditemukan.");
+    return;
+  }
+  var sub = formatTanggalIndo(t.tanggal) + " • " + formatRp(t.nominal);
+  openMediaPreviewModal(t.bukti_url, "Nota: " + (t.keterangan || t.kategori || "Transaksi"), sub);
 }
 
 function terbilang(n) {
@@ -2548,6 +2626,33 @@ function waitImagesAndPrint(containerEl) {
     window.print();
     setTimeout(cleanup, 1000);
   });
+}
+
+function openPrintPreviewModal(html, title, subtitle) {
+  var modal = document.getElementById("printPreviewModal");
+  var paper = document.getElementById("printPreviewPaper");
+  var docEl = document.getElementById("printOnlyDoc");
+  if (docEl) docEl.innerHTML = html;
+  if (!modal || !paper) {
+    if (docEl) waitImagesAndPrint(docEl);
+    return;
+  }
+  var titleEl = document.getElementById("printPreviewTitle");
+  var subEl = document.getElementById("printPreviewSubtitle");
+  if (titleEl) titleEl.textContent = title || "Preview PDF (A4)";
+  if (subEl) subEl.textContent = subtitle || "Ukuran Kertas A4 Portrait • Siap cetak atau Simpan sebagai PDF";
+  paper.innerHTML = html;
+  var stage = paper.parentElement;
+  if (stage) stage.scrollTop = 0;
+  modal.classList.remove("hidden");
+}
+
+function confirmPrintPreview() {
+  var docEl = document.getElementById("printOnlyDoc");
+  var paper = document.getElementById("printPreviewPaper");
+  if (!docEl) return;
+  if (paper && paper.innerHTML) docEl.innerHTML = paper.innerHTML;
+  waitImagesAndPrint(docEl);
 }
 
 function printLaporanFormal() {
@@ -2629,7 +2734,7 @@ function printLaporanFormal() {
 
   var saldoAkhir = saldoAwal + sumMasuk - sumKeluar;
   var namaYayasan = (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN) || "Sistem Keuangan Yayasan";
-  var labelPeriode = month || "Semua Periode";
+  var labelPeriode = month ? formatMonthLabelIndo(month) : "Semua Periode";
 
   var html =
     '<div class="print-header">' +
@@ -2681,9 +2786,7 @@ function printLaporanFormal() {
     }
   }
 
-  var docEl = document.getElementById("printOnlyDoc");
-  docEl.innerHTML = html;
-  waitImagesAndPrint(docEl);
+  openPrintPreviewModal(html, "Preview Laporan Keuangan (A4)", "Unit: " + targetUnit + " • Periode: " + labelPeriode);
 }
 
 function printSingleReceipt(trxId) {
@@ -2734,9 +2837,7 @@ function printSingleReceipt(trxId) {
       notaHtml +
     "</div>";
 
-  var docEl = document.getElementById("printOnlyDoc");
-  docEl.innerHTML = html;
-  waitImagesAndPrint(docEl);
+  openPrintPreviewModal(html, "Preview Bukti Transaksi (A4)", "No: " + t.id + " • " + formatTanggalIndo(t.tanggal));
 }
 
 function printAmbLaporan(scope) {
@@ -2845,9 +2946,11 @@ function printAmbLaporan(scope) {
     html += "</div>";
   }
 
-  var docEl = document.getElementById("printOnlyDoc");
-  docEl.innerHTML = html;
-  waitImagesAndPrint(docEl);
+  openPrintPreviewModal(
+    html,
+    "Preview Laporan Ambulance (A4)",
+    (isYearly ? "Laporan Tahunan" : "Laporan Bulanan") + " • " + labelPeriode
+  );
 }
 
 // =========================
@@ -2856,6 +2959,10 @@ function printAmbLaporan(scope) {
 function closeModal(id) {
   var el = document.getElementById(id);
   if (el) el.classList.add("hidden");
+  if (id === "mediaPreviewModal") {
+    var body = document.getElementById("mediaPreviewBody");
+    if (body) body.innerHTML = "";
+  }
 }
 
 function openEditAmbModal(id) {
@@ -3188,7 +3295,7 @@ function buildAmbLogListHtml(rows) {
     var metaParts = [];
     if (g.pasien) metaParts.push("a.n. " + escapeHtml(g.pasien) + (g.alamat ? " (" + escapeHtml(g.alamat) + ")" : ""));
     if (g.keterangan) metaParts.push(escapeHtml(g.keterangan));
-    if (g.foto_url) metaParts.push('<a href="' + escapeHtml(g.foto_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-image"></i> Foto</a>');
+    if (g.foto_url) metaParts.push('<button type="button" class="link-inline-btn" onclick="openAmbFotoPreview(\'' + escapeHtml(g.id) + '\')"><i class="fa-solid fa-image"></i> Foto</button>');
     var canModify = isBendahara || (state.user && (state.user.unit === "Ambulance" || g.diinput_oleh === state.user.nama));
     var actBtns = canModify
       ? '<div style="display:flex; gap:4px; flex-shrink:0;">' +
