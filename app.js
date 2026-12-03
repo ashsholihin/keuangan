@@ -3025,12 +3025,8 @@ function renderAmbKmPanel(ym, kmRec) {
     dispEl.innerHTML = formatKmSummary(kmRec) +
       (kmRec && kmRec.catatan ? ' <span style="font-weight:400; color:var(--muted);">(' + escapeHtml(kmRec.catatan) + ")</span>" : "");
   }
-  var awalEl = document.getElementById("ambKmAwal");
-  var akhirEl = document.getElementById("ambKmAkhir");
   var totEl = document.getElementById("ambKmTotal");
   var catEl = document.getElementById("ambKmCatatan");
-  if (awalEl) awalEl.value = kmRec && Number(kmRec.km_awal || 0) ? kmRec.km_awal : "";
-  if (akhirEl) akhirEl.value = kmRec && Number(kmRec.km_akhir || 0) ? kmRec.km_akhir : "";
   if (totEl) totEl.value = kmRec && Number(kmRec.total_km || 0) ? kmRec.total_km : "";
   if (catEl) catEl.value = kmRec && kmRec.catatan ? kmRec.catatan : "";
 }
@@ -3083,19 +3079,9 @@ function toggleAmbKmForm() {
   if (wrap) wrap.classList.toggle("hidden");
 }
 
-function calcAmbKmTotal() {
-  var awal = Number(document.getElementById("ambKmAwal").value || 0);
-  var akhir = Number(document.getElementById("ambKmAkhir").value || 0);
-  if (akhir > 0 && akhir >= awal && awal >= 0) {
-    document.getElementById("ambKmTotal").value = akhir - awal;
-  }
-}
-
 async function submitAmbKm(e) {
   e.preventDefault();
   var ym = (document.getElementById("ambFilterMonth") && document.getElementById("ambFilterMonth").value) || currentMonthISO();
-  var kmAwal = Number(document.getElementById("ambKmAwal").value || 0);
-  var kmAkhir = Number(document.getElementById("ambKmAkhir").value || 0);
   var totalKm = Number(document.getElementById("ambKmTotal").value || 0);
   var catatan = document.getElementById("ambKmCatatan").value.trim();
 
@@ -3106,20 +3092,20 @@ async function submitAmbKm(e) {
     await apiCall("saveKmAmbulance", {
       payload: {
         bulan: ym,
-        km_awal: kmAwal,
-        km_akhir: kmAkhir,
+        km_awal: 0,
+        km_akhir: 0,
         total_km: totalKm,
         catatan: catatan
       }
     });
-    showToast("KM bulanan tersimpan!");
+    showToast("KM jarak tempuh tersimpan!");
     document.getElementById("ambKmFormWrap").classList.add("hidden");
     await loadDashboard();
   } catch (err) {
     showToast(err.message);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan KM Bulanan';
+    btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan KM';
   }
 }
 
