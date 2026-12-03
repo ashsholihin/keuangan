@@ -1101,10 +1101,25 @@ function callGeminiSabOcr(apiKey, mimeType, base64Data, hintMonth) {
     }
   };
 
-  var models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  var models = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash"];
+  var tryResult = tryCallGeminiModels(apiKey, models, reqBody);
+  if (tryResult.data) return tryResult.data;
+
+  // Fallback otomatis: ambil daftar model aktif langsung dari Google API
+  var liveModels = listActiveGeminiFlashModels(apiKey);
+  if (liveModels.length) {
+    var retryResult = tryCallGeminiModels(apiKey, liveModels, reqBody);
+    if (retryResult.data) return retryResult.data;
+    throw new Error("OCR gagal: " + (retryResult.error || tryResult.error));
+  }
+  throw new Error("OCR gagal: " + tryResult.error);
+}
+
+function tryCallGeminiModels(apiKey, models, reqBody) {
   var lastErr = "Gagal menghubungi Gemini API.";
   for (var i = 0; i < models.length; i++) {
-    var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + models[i] + ":generateContent";
+    var mName = String(models[i]).replace(/^models\//, "");
+    var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + mName + ":generateContent";
     var res = UrlFetchApp.fetch(endpoint, {
       method: "post",
       contentType: "application/json",
@@ -1122,10 +1137,11 @@ function callGeminiSabOcr(apiKey, mimeType, base64Data, hintMonth) {
         parsed.candidates[0].content && parsed.candidates[0].content.parts &&
         parsed.candidates[0].content.parts[0] && parsed.candidates[0].content.parts[0].text;
       if (!candText) {
-        throw new Error("Respons OCR kosong dari Gemini.");
+        lastErr = "Respons OCR kosong dari Gemini.";
+        continue;
       }
       var cleanJson = String(candText).replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-      return JSON.parse(cleanJson);
+      return { data: JSON.parse(cleanJson) };
     }
     try {
       var errObj = JSON.parse(txt);
@@ -1133,9 +1149,30 @@ function callGeminiSabOcr(apiKey, mimeType, base64Data, hintMonth) {
     } catch (e) {
       lastErr = "HTTP " + code;
     }
-    if (code === 400 || code === 401 || code === 403) {
+    if (code === 401 || code === 403 || (code === 400 && /api\s*key/i.test(lastErr))) {
       throw new Error("Gemini API Key bermasalah (" + lastErr + ").");
     }
   }
-  throw new Error("OCR gagal: " + lastErr);
+  return { error: lastErr };
+}
+
+function listActiveGeminiFlashModels(apiKey) {
+  try {
+    var res = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models", {
+      method: "get",
+      headers: { "x-goog-api-key": apiKey },
+      muteHttpExceptions: true
+    });
+    if (res.getResponseCode() !== 200) return [];
+    var json = JSON.parse(res.getContentText() || "{}");
+    var list = (json.models || []).filter(function(m) {
+      var methods = m.supportedGenerationMethods || [];
+      return methods.indexOf("generateContent") !== -1 && /gemini.*flash/i.test(m.name || "");
+    }).map(function(m) {
+      return String(m.name || "").replace(/^models\//, "");
+    });
+    return list.reverse().slice(0, 4);
+  } catch (e) {
+    return [];
+  }
 }
