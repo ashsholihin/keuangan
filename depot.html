@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203ae">
+  <link rel="stylesheet" href="style.css?v=20261203af">
 </head>
 <body>
 
@@ -765,9 +765,14 @@
             <div class="card-header">
               <h2 class="card-title"><i class="fa-solid fa-faucet-drip text-blue"></i> Input Rekap Foto Buku Kas SAB</h2>
             </div>
-            <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
-              Salin catatan bulanan dari foto buku kas Bendahara SAB. Ketik ringkas per baris (pakai <strong>+</strong> untuk masuk, <strong>-</strong> untuk keluar, contoh: <code>05 pulsa air GRF -205rb</code>, <code>tarikan air BNG +1056rb</code>, <code>mutasi Ambulance u/ Sosial -500rb</code>) lalu cek kesesuaian Saldo Akhirnya.
+            <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+              Upload foto buku kas Bendahara SAB untuk <strong>dibaca otomatis</strong> oleh AI (atau ketik ringkas per baris). Hasilnya langsung tampil di tabel preview di bawah untuk dicek kesesuaian Saldo Akhirnya sebelum disimpan.
             </p>
+
+            <div id="sabOcrKeyHint" class="hidden" style="margin-bottom:12px; padding:10px 12px; border-radius:10px; background:#fffbeb; border:1px solid #fde68a; font-size:12.5px; color:#92400e; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span><i class="fa-solid fa-key"></i> Agar foto tulisan tangan terbaca otomatis, pasang <strong>Gemini API Key (gratis)</strong> di tab Pengaturan.</span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="openSettingTab()">Buka Pengaturan</button>
+            </div>
 
             <div class="form-grid">
               <div class="form-group">
@@ -783,18 +788,24 @@
                 <select id="sabUnit"></select>
               </div>
               <div class="form-group">
-                <label for="sabSaldoAwal">Saldo Awal di Foto (Rp, Opsional)</label>
+                <label for="sabSaldoAwal">Saldo Awal di Foto (Rp, Otomatis / Opsional)</label>
                 <input type="number" id="sabSaldoAwal" inputmode="numeric" placeholder="misal: 32183000" oninput="if(state.importMode==='sab'&&state.waParsedRows.length) renderWaPreview()">
               </div>
             </div>
 
             <div class="form-group" style="margin-bottom:10px;">
-              <label for="sabFotoFile">Upload Foto Buku Kas SAB (Opsional, jadi bukti arsip)</label>
+              <label for="sabFotoFile">Upload Foto Buku Kas SAB (Dibaca Otomatis AI &amp; Jadi Bukti Arsip)</label>
               <input type="file" id="sabFotoFile" accept="image/*" onchange="previewSabFoto(this)">
-              <div id="sabFotoPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
-                <img id="sabFotoPreviewImg" alt="Preview foto buku kas SAB" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
-                <button type="button" class="btn btn-outline btn-sm" onclick="clearSabFoto()">Hapus Foto</button>
+              <div id="sabFotoPreviewWrap" class="hidden" style="margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <img id="sabFotoPreviewImg" alt="Preview foto buku kas SAB" style="max-height:82px; border-radius:6px; border:1px solid var(--border);">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-blue btn-sm" id="btnOcrSab" onclick="readSabFotoAuto()">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Baca Foto Otomatis
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="clearSabFoto()">Hapus Foto</button>
+                </div>
               </div>
+              <div id="sabOcrStatus" class="hidden" style="margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12.5px;"></div>
             </div>
 
             <div class="pos-chip-row" style="margin-bottom:8px;">
@@ -1110,6 +1121,28 @@
             </table>
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-wand-magic-sparkles text-blue"></i> Baca Foto Otomatis (Gemini AI)</h2>
+            <span id="geminiKeyStatusBadge" class="badge badge-pending">Belum Diatur</span>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+            Digunakan untuk membaca tulisan tangan pada foto <strong>Buku Kas SAB</strong> secara otomatis saat di-upload. API Key gratis bisa dibuat di <strong>aistudio.google.com/apikey</strong> dan disimpan aman di Google Apps Script Anda.
+          </p>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="geminiApiKeyInput">Gemini API Key</label>
+              <input type="password" id="geminiApiKeyInput" placeholder="Tempel API Key (contoh: AIzaSy...)" autocomplete="off">
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end; gap:8px;">
+              <button type="button" id="btnSaveGeminiKey" class="btn btn-primary" style="flex:2;" onclick="saveGeminiApiKey()">
+                <i class="fa-solid fa-save"></i> Simpan Key
+              </button>
+              <button type="button" class="btn btn-outline" style="flex:1;" onclick="clearGeminiApiKey()">Hapus</button>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
   </div>
@@ -1303,7 +1336,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "depot";</script>
-  <script src="config.js?v=20261203ae"></script>
-  <script src="app.js?v=20261203ae"></script>
+  <script src="config.js?v=20261203af"></script>
+  <script src="app.js?v=20261203af"></script>
 </body>
 </html>

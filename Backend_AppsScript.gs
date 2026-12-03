@@ -509,6 +509,9 @@ function doPost(e) {
       var canSeeAmb = authUser.role === "bendahara" || authUser.unit === "Ambulance";
       var logAmbulance = canSeeAmb ? sheetToObjects(SHEET_AMBULANCE) : [];
       var kmAmbulance = canSeeAmb ? sheetToObjects(SHEET_KM_AMBULANCE) : [];
+      var hasGeminiKey = authUser.role === "bendahara"
+        ? !!PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY")
+        : false;
 
       return jsonResponse({
         ok: true,
@@ -520,7 +523,8 @@ function doPost(e) {
         km_ambulance: kmAmbulance,
         penerima: penerima,
         users: users,
-        units: DEFAULT_UNITS
+        units: DEFAULT_UNITS,
+        has_gemini_key: hasGeminiKey
       });
     }
 
@@ -1008,10 +1012,119 @@ function doPost(e) {
       return jsonResponse({ ok: true, id: newKmId, updated: false });
     }
 
+    if (action === "setGeminiKey") {
+      if (authUser.role !== "bendahara") {
+        return jsonResponse({ ok: false, error: "Hanya Bendahara Umum yang dapat mengatur API Key OCR." });
+      }
+      var newKey = String(body.api_key || "").trim();
+      var props = PropertiesService.getScriptProperties();
+      if (!newKey) {
+        props.deleteProperty("GEMINI_API_KEY");
+        return jsonResponse({ ok: true, has_gemini_key: false });
+      }
+      props.setProperty("GEMINI_API_KEY", newKey);
+      return jsonResponse({ ok: true, has_gemini_key: true });
+    }
+
+    if (action === "ocrSabBook") {
+      if (authUser.role !== "bendahara") {
+        return jsonResponse({ ok: false, error: "Hanya Bendahara Umum yang dapat menjalankan OCR buku kas." });
+      }
+      var apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+      if (!apiKey) {
+        return jsonResponse({
+          ok: false,
+          need_key: true,
+          error: "Gemini API Key belum diatur. Buka tab Pengaturan -> OCR Foto Otomatis untuk memasangnya."
+        });
+      }
+      var imgB64 = String(body.image_base64 || "");
+      var mImg = imgB64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (!mImg) {
+        return jsonResponse({ ok: false, error: "Format gambar tidak valid untuk dibaca OCR." });
+      }
+      var ocrData = callGeminiSabOcr(apiKey, mImg[1], mImg[2], String(body.month || ""));
+      return jsonResponse({ ok: true, data: ocrData });
+    }
+
     return jsonResponse({ ok: false, error: "Aksi tidak dikenali: " + action });
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message });
   } finally {
     lock.releaseLock();
   }
+}
+
+function callGeminiSabOcr(apiKey, mimeType, base64Data, hintMonth) {
+  var prompt =
+    "Baca foto halaman BUKU KAS tulisan tangan berbahasa Indonesia (Saluran Air Bersih / SAB Ash Shalihin). " +
+    "Ekstrak seluruh baris transaksi dan ringkasan kas akhir bulan ke JSON valid dengan struktur PERSIS:\n" +
+    '{\n' +
+    '  "bulan_ym": "YYYY-MM atau kosong",\n' +
+    '  "saldo_awal": 0,\n' +
+    '  "total_masuk": 0,\n' +
+    '  "total_keluar": 0,\n' +
+    '  "saldo_akhir": 0,\n' +
+    '  "rows": [\n' +
+    '    { "tanggal": "YYYY-MM-DD atau DD", "keperluan": "...", "masuk": 0, "keluar": 0, "keterangan": "..." }\n' +
+    '  ]\n' +
+    '}\n' +
+    "Aturan penting:\n" +
+    "1. Semua angka Rupiah harus integer murni tanpa titik/koma (contoh: 1.738.000 -> 1738000, 205.000 -> 205000).\n" +
+    "2. Abaikan angka yang dicoret, hanya baca angka final yang berlaku.\n" +
+    "3. Jangan lewatkan baris berulang dengan nominal sama (misal beberapa kali Pulsa Air di tanggal berbeda).\n" +
+    "4. Jika tanggal hanya tertulis DD-MM-YY (misal 05-10-26), konversi ke YYYY-MM-DD (2026-10-05). Jika baris tidak ada tanggal, kosongkan \"\". Bulan referensi: " + (hintMonth || "sesuai judul foto") + ".\n" +
+    "5. Pastikan kolom MASUK masuk ke field masuk (keluar=0), dan kolom KELUAR masuk ke field keluar (masuk=0).\n" +
+    "6. Jangan gabungkan total footer menjadi baris transaksi di rows.";
+
+  var reqBody = {
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          { inlineData: { mimeType: mimeType, data: base64Data } }
+        ]
+      }
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      responseMimeType: "application/json"
+    }
+  };
+
+  var models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  var lastErr = "Gagal menghubungi Gemini API.";
+  for (var i = 0; i < models.length; i++) {
+    var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + models[i] +
+      ":generateContent?key=" + encodeURIComponent(apiKey);
+    var res = UrlFetchApp.fetch(endpoint, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify(reqBody),
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    var txt = res.getContentText() || "";
+    if (code >= 200 && code < 300) {
+      var parsed = JSON.parse(txt);
+      var candText = parsed && parsed.candidates && parsed.candidates[0] &&
+        parsed.candidates[0].content && parsed.candidates[0].content.parts &&
+        parsed.candidates[0].content.parts[0] && parsed.candidates[0].content.parts[0].text;
+      if (!candText) {
+        throw new Error("Respons OCR kosong dari Gemini.");
+      }
+      var cleanJson = String(candText).replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      return JSON.parse(cleanJson);
+    }
+    try {
+      var errObj = JSON.parse(txt);
+      lastErr = (errObj && errObj.error && errObj.error.message) ? errObj.error.message : ("HTTP " + code);
+    } catch (e) {
+      lastErr = "HTTP " + code;
+    }
+    if (code === 400 || code === 401 || code === 403) {
+      throw new Error("Gemini API Key bermasalah (" + lastErr + ").");
+    }
+  }
+  throw new Error("OCR gagal: " + lastErr);
 }

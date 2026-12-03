@@ -49,6 +49,8 @@ var state = {
   editAmbFotoBase64: "",
   editTrxBuktiBase64: "",
   sabFotoBase64: "",
+  sabPhotoSaldoAkhir: null,
+  hasGeminiKey: false,
   importMode: "wa",
   laporanView: "keuangan",
   initialTabSelected: false
@@ -225,6 +227,8 @@ function setGlobalSyncing(active, label) {
 
 function getApiSyncLabel(action) {
   if (action === "getDashboard") return "Memuat ulang data...";
+  if (action === "ocrSabBook") return "Membaca tulisan foto (AI)...";
+  if (action === "setGeminiKey") return "Menyimpan API Key...";
   if (String(action).indexOf("delete") === 0) return "Menghapus data...";
   if (action === "verifyTransaksi" || action === "approveBatchTransaksi") return "Memverifikasi data...";
   if (action === "login") return "Memeriksa akun...";
@@ -477,6 +481,7 @@ async function loadDashboard() {
     state.penerima = data.penerima || [];
     state.users = data.users || [];
     state.units = data.units || [];
+    state.hasGeminiKey = !!data.has_gemini_key;
 
     var modeErrDash = validateUserForAppMode(data.user);
     if (modeErrDash) {
@@ -1396,6 +1401,63 @@ function renderSettings() {
       "</tr>";
   });
   document.getElementById("usersTableBody").innerHTML = uHtml;
+
+  var keyBadge = document.getElementById("geminiKeyStatusBadge");
+  if (keyBadge) {
+    keyBadge.className = "badge " + (state.hasGeminiKey ? "badge-ok" : "badge-pending");
+    keyBadge.textContent = state.hasGeminiKey ? "Aktif (Siap Baca Foto)" : "Belum Diatur";
+  }
+  var sabHint = document.getElementById("sabOcrKeyHint");
+  if (sabHint) {
+    sabHint.classList.toggle("hidden", !!state.hasGeminiKey);
+  }
+}
+
+function openSettingTab() {
+  var btn = document.querySelector('[data-tab="tabSetting"]');
+  switchTab("tabSetting", btn);
+  var inp = document.getElementById("geminiApiKeyInput");
+  if (inp) setTimeout(function() { inp.focus(); }, 100);
+}
+
+async function saveGeminiApiKey() {
+  var inp = document.getElementById("geminiApiKeyInput");
+  var keyVal = inp ? inp.value.trim() : "";
+  if (!keyVal) {
+    showToast("Tempel Gemini API Key terlebih dahulu.");
+    return;
+  }
+  var btn = document.getElementById("btnSaveGeminiKey");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+  }
+  try {
+    var res = await apiCall("setGeminiKey", { api_key: keyVal });
+    state.hasGeminiKey = !!res.has_gemini_key;
+    if (inp) inp.value = "";
+    renderSettings();
+    showToast("Gemini API Key tersimpan! Baca foto otomatis aktif.");
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-save"></i> Simpan Key';
+    }
+  }
+}
+
+async function clearGeminiApiKey() {
+  if (!confirm("Hapus Gemini API Key yang tersimpan?")) return;
+  try {
+    await apiCall("setGeminiKey", { api_key: "" });
+    state.hasGeminiKey = false;
+    renderSettings();
+    showToast("Gemini API Key dihapus.");
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
 // =========================
@@ -1743,11 +1805,22 @@ function renderWaPreview() {
     var sabAwal = hasAwal ? Number(sabAwalEl.value || 0) : 0;
     var totKeluarAll = totOut + totMut;
     var sabAkhir = sabAwal + totIn - totKeluarAll;
+    var diffFoto = (hasAwal && state.sabPhotoSaldoAkhir && state.sabPhotoSaldoAkhir > 0)
+      ? (sabAkhir - state.sabPhotoSaldoAkhir)
+      : null;
+    var statusSub = "";
+    if (diffFoto !== null) {
+      statusSub = diffFoto === 0
+        ? '<div style="font-size:11px; color:var(--accent); font-weight:600; margin-top:2px;"><i class="fa-solid fa-circle-check"></i> Cocok dengan saldo akhir di foto</div>'
+        : '<div style="font-size:11px; color:var(--amber); font-weight:600; margin-top:2px;">Selisih ' + formatRp(Math.abs(diffFoto)) + " vs foto (" + formatRp(state.sabPhotoSaldoAkhir) + ")</div>";
+    } else if (hasAwal) {
+      statusSub = '<div style="font-size:11px; color:var(--muted); margin-top:2px;">Awal ' + formatRp(sabAwal) + "</div>";
+    }
     document.getElementById("waPreviewSummary").innerHTML =
       '<div class="stat-card"><div class="stat-label">Total Masuk</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
       '<div class="stat-card"><div class="stat-label">Total Keluar / Mutasi</div><div class="stat-value text-red">' + formatRp(totKeluarAll) + "</div></div>" +
       '<div class="stat-card"><div class="stat-label">' + (hasAwal ? "Perkiraan Saldo Akhir (Cek Foto)" : "Selisih Bulan Ini") + '</div><div class="stat-value text-blue">' + formatRp(hasAwal ? sabAkhir : (totIn - totKeluarAll)) + "</div>" +
-        (hasAwal ? '<div style="font-size:11px; color:var(--muted); margin-top:2px;">Awal ' + formatRp(sabAwal) + "</div>" : "") + "</div>";
+        statusSub + "</div>";
   } else {
     document.getElementById("waPreviewSummary").innerHTML = isBsi
       ? ('<div class="stat-card"><div class="stat-label">Kredit (Masuk)</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
@@ -2192,18 +2265,19 @@ function clearDepotBukti() {
   document.getElementById("depotExpPreviewWrap").classList.add("hidden");
 }
 
-function compressImageFile(file, onDone) {
+function compressImageFile(file, onDone, opts) {
+  var maxW = (opts && opts.maxW) ? opts.maxW : 1000;
+  var quality = (opts && typeof opts.quality === "number") ? opts.quality : 0.72;
   var reader = new FileReader();
   reader.onload = function(ev) {
     var tempImg = new Image();
     tempImg.onload = function() {
-      var maxW = 1000;
       var scale = tempImg.width > maxW ? maxW / tempImg.width : 1;
       var canvas = document.createElement("canvas");
       canvas.width = Math.round(tempImg.width * scale);
       canvas.height = Math.round(tempImg.height * scale);
       canvas.getContext("2d").drawImage(tempImg, 0, 0, canvas.width, canvas.height);
-      onDone(canvas.toDataURL("image/jpeg", 0.72));
+      onDone(canvas.toDataURL("image/jpeg", quality));
     };
     tempImg.src = ev.target.result;
   };
@@ -3804,12 +3878,32 @@ function setImportMode(mode) {
   if (prevCard) prevCard.classList.add("hidden");
 }
 
+function setSabOcrStatus(msg, tone) {
+  var stEl = document.getElementById("sabOcrStatus");
+  if (!stEl) return;
+  if (!msg) {
+    stEl.classList.add("hidden");
+    stEl.innerHTML = "";
+    return;
+  }
+  var bg = tone === "ok" ? "#ecfdf5" : (tone === "warn" ? "#fffbeb" : (tone === "err" ? "#fef2f2" : "#eff6ff"));
+  var bd = tone === "ok" ? "#a7f3d0" : (tone === "warn" ? "#fde68a" : (tone === "err" ? "#fecaca" : "#bfdbfe"));
+  var fg = tone === "ok" ? "#065f46" : (tone === "warn" ? "#92400e" : (tone === "err" ? "#b91c1c" : "#1e40af"));
+  stEl.style.background = bg;
+  stEl.style.border = "1px solid " + bd;
+  stEl.style.color = fg;
+  stEl.innerHTML = msg;
+  stEl.classList.remove("hidden");
+}
+
 function clearSabFoto() {
   state.sabFotoBase64 = "";
+  state.sabPhotoSaldoAkhir = null;
   var el = document.getElementById("sabFotoFile");
   var wrap = document.getElementById("sabFotoPreviewWrap");
   if (el) el.value = "";
   if (wrap) wrap.classList.add("hidden");
+  setSabOcrStatus("", "");
 }
 
 function previewSabFoto(input) {
@@ -3818,13 +3912,151 @@ function previewSabFoto(input) {
     clearSabFoto();
     return;
   }
+  state.sabPhotoSaldoAkhir = null;
+  setSabOcrStatus('<i class="fa-solid fa-spinner fa-spin"></i> Menyiapkan foto resolusi tinggi...', "info");
   compressImageFile(file, function(dataUrl) {
     state.sabFotoBase64 = dataUrl;
     var img = document.getElementById("sabFotoPreviewImg");
     var wrap = document.getElementById("sabFotoPreviewWrap");
     if (img) img.src = dataUrl;
     if (wrap) wrap.classList.remove("hidden");
-  });
+    readSabFotoAuto();
+  }, { maxW: 1600, quality: 0.86 });
+}
+
+async function readSabFotoAuto() {
+  if (!state.sabFotoBase64) {
+    showToast("Upload foto buku kas SAB terlebih dahulu.");
+    return;
+  }
+  var sabYm = (document.getElementById("sabMonth") && document.getElementById("sabMonth").value) || currentMonthISO();
+  var btn = document.getElementById("btnOcrSab");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Membaca Foto...';
+  }
+  setSabOcrStatus('<i class="fa-solid fa-spinner fa-spin"></i> AI sedang membaca tulisan tangan pada foto buku kas...', "info");
+
+  try {
+    var res = await apiCall("ocrSabBook", {
+      image_base64: state.sabFotoBase64,
+      month: sabYm
+    });
+    var ocr = res.data || {};
+    if (ocr.bulan_ym && /^\d{4}-\d{2}$/.test(ocr.bulan_ym)) {
+      setSelectMonthValue("sabMonth", ocr.bulan_ym);
+      sabYm = ocr.bulan_ym;
+    }
+    if (Number(ocr.saldo_awal || 0) > 0 && document.getElementById("sabSaldoAwal")) {
+      document.getElementById("sabSaldoAwal").value = Math.round(Number(ocr.saldo_awal));
+    }
+    state.sabPhotoSaldoAkhir = Number(ocr.saldo_akhir || 0) > 0 ? Math.round(Number(ocr.saldo_akhir)) : null;
+
+    var sabUnit = (document.getElementById("sabUnit") && document.getElementById("sabUnit").value) || "PDAM Masjid";
+    var sabDompet = (document.getElementById("sabDompet") && document.getElementById("sabDompet").value) || "Kas Tunai PDAM";
+    var fallbackDate = getSabDefaultDate(sabYm);
+    var lastDateSeen = "";
+    var textLines = [];
+    var parsedRows = [];
+
+    (ocr.rows || []).forEach(function(item) {
+      var nomIn = Math.round(Number(item.masuk || 0));
+      var nomOut = Math.round(Number(item.keluar || 0));
+      if (nomIn <= 0 && nomOut <= 0) return;
+
+      var tglRaw = String(item.tanggal || "").trim();
+      var isoDate = fallbackDate;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(tglRaw)) {
+        isoDate = tglRaw;
+        lastDateSeen = tglRaw;
+      } else if (/^\d{1,2}$/.test(tglRaw)) {
+        isoDate = sabYm + "-" + String(tglRaw).padStart(2, "0");
+        lastDateSeen = isoDate;
+      } else if (lastDateSeen) {
+        isoDate = lastDateSeen;
+      }
+
+      var desc = String(item.keperluan || "").trim();
+      var ketExtra = String(item.keterangan || "").trim();
+      if (ketExtra && desc.toLowerCase().indexOf(ketExtra.toLowerCase()) === -1) {
+        desc = desc ? (desc + " " + ketExtra) : ketExtra;
+      }
+
+      var isMasuk = nomIn > 0;
+      var nominal = isMasuk ? nomIn : nomOut;
+      var jenis = isMasuk ? "Pemasukan" : "Pengeluaran";
+      var domSumber = isMasuk ? "" : sabDompet;
+      var domTujuan = isMasuk ? sabDompet : "";
+
+      if (!isMasuk && /\b(ambulance|pendidikan|paud|tpq|depot)\b/i.test(desc)) {
+        // Deteksi kemungkinan setoran/alokasi internal unit Yayasan (bisa diganti di dropdown preview jika tunai langsung)
+        jenis = "Mutasi";
+        domTujuan = resolveSabTargetWallet(desc);
+      }
+
+      textLines.push(isoDate.slice(8, 10) + " " + desc + " " + (isMasuk ? "+" : "-") + nominal);
+      parsedRows.push({
+        tanggal: isoDate,
+        jenis: jenis,
+        unit: sabUnit,
+        kategori: guessSabCategory(jenis, desc),
+        dompet_sumber: domSumber,
+        dompet_tujuan: domTujuan,
+        nominal: nominal,
+        penerima: "",
+        keterangan: desc
+      });
+    });
+
+    var ta = document.getElementById("sabImportText");
+    if (ta) ta.value = textLines.join("\n");
+
+    state.importMode = "sab";
+    state.waParsedRows = parsedRows;
+    if (!parsedRows.length) {
+      document.getElementById("waPreviewCard").classList.add("hidden");
+      setSabOcrStatus("Tidak ada baris transaksi yang terbaca dari foto. Pastikan foto terang & tegak, atau ketik manual.", "warn");
+      return;
+    }
+
+    document.getElementById("waPreviewCard").classList.remove("hidden");
+    renderWaPreview();
+
+    var calcAwal = Number((document.getElementById("sabSaldoAwal") && document.getElementById("sabSaldoAwal").value) || 0);
+    var calcIn = 0;
+    var calcOut = 0;
+    parsedRows.forEach(function(r) {
+      if (r.jenis === "Pemasukan") calcIn += r.nominal;
+      else calcOut += r.nominal;
+    });
+    var calcEnd = calcAwal + calcIn - calcOut;
+    if (state.sabPhotoSaldoAkhir && calcAwal > 0 && calcEnd === state.sabPhotoSaldoAkhir) {
+      setSabOcrStatus('<i class="fa-solid fa-circle-check"></i> Foto terbaca otomatis (<strong>' + parsedRows.length + " baris</strong>) &bull; Saldo Akhir <strong>" + formatRp(calcEnd) + " COCOK 100%</strong> dengan buku kas!", "ok");
+      showToast("Foto buku kas terbaca (" + parsedRows.length + " baris) & Saldo Akhir cocok!");
+    } else if (state.sabPhotoSaldoAkhir) {
+      var diff = calcEnd - state.sabPhotoSaldoAkhir;
+      setSabOcrStatus('<i class="fa-solid fa-triangle-exclamation"></i> Foto terbaca (<strong>' + parsedRows.length + " baris</strong>), namun ada selisih <strong>" + formatRp(Math.abs(diff)) + "</strong> dibanding Saldo Akhir di foto (" + formatRp(state.sabPhotoSaldoAkhir) + "). Silakan periksa tabel di bawah.", "warn");
+      showToast("Foto terbaca (" + parsedRows.length + " baris). Mohon cek selisih angka di tabel.");
+    } else {
+      setSabOcrStatus('<i class="fa-solid fa-circle-check"></i> Foto terbaca otomatis (<strong>' + parsedRows.length + " baris</strong>). Silakan periksa tabel di bawah sebelum menyimpan.", "ok");
+      showToast("Foto buku kas terbaca (" + parsedRows.length + " baris)!");
+    }
+  } catch (err) {
+    var msg = err && err.message ? err.message : "Gagal membaca foto.";
+    if (msg.indexOf("API Key") !== -1) {
+      setSabOcrStatus('<i class="fa-solid fa-key"></i> ' + escapeHtml(msg) + ' <button type="button" class="btn btn-outline btn-sm" style="margin-left:6px;" onclick="openSettingTab()">Atur API Key</button>', "warn");
+    } else if (msg.indexOf("tidak dikenali") !== -1) {
+      setSabOcrStatus('<i class="fa-solid fa-cloud-arrow-up"></i> Fitur OCR otomatis membutuhkan update <strong>Backend_AppsScript.gs</strong> (tempel kode terbaru &amp; Deploy New Version di Apps Script).', "warn");
+    } else {
+      setSabOcrStatus('<i class="fa-solid fa-circle-exclamation"></i> ' + escapeHtml(msg), "err");
+    }
+    showToast(msg);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Baca Foto Otomatis';
+    }
+  }
 }
 
 function appendSabTemplate(line) {
