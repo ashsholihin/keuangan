@@ -199,23 +199,32 @@ function applyAppModeBranding() {
   var userInput = document.getElementById("loginUsername");
 
   if (mode === "depot") {
-    if (badge) badge.innerHTML = '<i class="fa-solid fa-droplet"></i> Ash Shalihin Water';
+    if (badge) {
+      badge.className = "brand-badge badge-blue";
+      badge.innerHTML = '<i class="fa-solid fa-droplet"></i> Ash Shalihin Water';
+    }
     if (title) title.textContent = "Kasir Depot Air";
     if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab Depot Air Minum";
     if (appTitle) appTitle.textContent = "Kasir Depot Air";
-    if (userInput) userInput.placeholder = "username: depot";
+    if (userInput) userInput.placeholder = "Masukkan username";
   } else if (mode === "bendahara") {
-    if (badge) badge.innerHTML = '<i class="fa-solid fa-building-columns"></i> Bendahara Yayasan';
+    if (badge) {
+      badge.className = "brand-badge";
+      badge.innerHTML = '<i class="fa-solid fa-building-columns"></i> Bendahara Yayasan';
+    }
     if (title) title.textContent = "Bendahara Umum";
     if (sub) sub.textContent = "Aplikasi khusus Bendahara Umum Yayasan";
     if (appTitle) appTitle.textContent = "Bendahara Yayasan";
-    if (userInput) userInput.placeholder = "username: bendahara";
+    if (userInput) userInput.placeholder = "Masukkan username";
   } else if (mode === "ambulance") {
-    if (badge) badge.innerHTML = '<i class="fa-solid fa-truck-medical"></i> Layanan Kesehatan';
+    if (badge) {
+      badge.className = "brand-badge badge-red";
+      badge.innerHTML = '<i class="fa-solid fa-truck-medical"></i> Layanan Kesehatan';
+    }
     if (title) title.textContent = "Ambulance Ash Shalihin";
     if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab Ambulance";
     if (appTitle) appTitle.textContent = "Ambulance Ash Shalihin";
-    if (userInput) userInput.placeholder = "username: ambulance";
+    if (userInput) userInput.placeholder = "Masukkan username";
   } else if (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN && appTitle) {
     appTitle.textContent = window.YAYASAN_CONFIG.NAMA_YAYASAN;
   }
@@ -241,16 +250,23 @@ function installPwaApp() {
     deferredInstallPrompt.userChoice.then(function() {
       deferredInstallPrompt = null;
       var b1 = document.getElementById("btnInstallPwa");
+      var guide = document.getElementById("installGuideBox");
       if (b1) b1.classList.add("hidden");
+      if (guide) guide.classList.add("hidden");
     });
     return;
   }
-  var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
-  if (isIos) {
-    alert("Untuk meng-install di iPhone/iPad:\n1. Buka halaman ini di Safari\n2. Ketuk tombol Share (kotak panah ke atas)\n3. Pilih 'Add to Home Screen' / 'Tambahkan ke Layar Utama'.");
-  } else {
-    alert("Untuk meng-install aplikasi:\nBuka halaman ini di browser Chrome/Edge (bukan webview dalam aplikasi), lalu ketuk menu titik tiga (⋮) di pojok kanan atas -> 'Tambahkan ke layar utama' / 'Install app'.");
+  var guideEl = document.getElementById("installGuideBox");
+  if (!guideEl) return;
+  if (!guideEl.classList.contains("hidden")) {
+    guideEl.classList.add("hidden");
+    return;
   }
+  var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+  guideEl.innerHTML = isIos
+    ? "<strong>Pasang di iPhone / iPad:</strong><br>Buka di Safari &rarr; ketuk ikon <strong>Share</strong> &rarr; pilih <strong>Add to Home Screen</strong>."
+    : "<strong>Pasang Aplikasi:</strong><br>Buka halaman ini di browser <strong>Chrome / Edge</strong> &rarr; ketuk menu <strong>(&vellip;)</strong> &rarr; pilih <strong>Install app / Tambahkan ke layar utama</strong>.";
+  guideEl.classList.remove("hidden");
 }
 
 window.addEventListener("beforeinstallprompt", function(e) {

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203q">
+  <link rel="stylesheet" href="style.css?v=20261203r">
 </head>
 <body>
 
@@ -45,7 +45,7 @@
       <form id="loginForm">
         <div class="form-group">
           <label for="loginUsername">Username</label>
-          <input type="text" id="loginUsername" placeholder="contoh: bendahara / paud / depot" required autocomplete="username">
+          <input type="text" id="loginUsername" placeholder="Masukkan username" required autocomplete="username">
         </div>
         <div class="form-group">
           <label for="loginPin">PIN / Password</label>
@@ -56,13 +56,13 @@
         </button>
       </form>
 
-      <button type="button" id="btnInstallPwa" class="btn btn-outline btn-block hidden" style="margin-top:10px;" onclick="installPwaApp()">
-        <i class="fa-solid fa-download"></i> Install Aplikasi ke Layar HP
-      </button>
-
-      <p style="margin-top:16px; font-size:12px; color:var(--muted); text-align:center;">
-        Hubungi Bendahara Umum jika lupa username atau PIN/Password akun Anda.
-      </p>
+      <div class="auth-footer">
+        <p class="auth-help">Lupa akses? Hubungi Bendahara Umum.</p>
+        <button type="button" id="btnInstallPwa" class="install-link hidden" onclick="installPwaApp()">
+          <i class="fa-solid fa-mobile-screen-button"></i> Pasang sebagai aplikasi
+        </button>
+        <div id="installGuideBox" class="install-guide-box hidden"></div>
+      </div>
     </div>
   </div>
 
@@ -1163,7 +1163,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "ambulance";</script>
-  <script src="config.js?v=20261203q"></script>
-  <script src="app.js?v=20261203q"></script>
+  <script src="config.js?v=20261203r"></script>
+  <script src="app.js?v=20261203r"></script>
 </body>
 </html>
