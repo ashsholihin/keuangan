@@ -1799,6 +1799,9 @@ function renderWaPreview() {
   var autoMutasiWrap = document.getElementById("waAutoMutasi").parentElement;
   autoMutasiWrap.classList.toggle("hidden", isBsi || isSab || netto <= 0 || document.getElementById("waDompet").value === "Rekening Yayasan");
 
+  var btnFbImg = document.getElementById("btnWaFeedbackImage");
+  if (btnFbImg) btnFbImg.classList.toggle("hidden", !isSab || !rows.length);
+
   if (isSab) {
     var sabAwalEl = document.getElementById("sabSaldoAwal");
     var hasAwal = sabAwalEl && String(sabAwalEl.value).trim() !== "";
@@ -2649,7 +2652,7 @@ function getDriveImageUrl(url, size) {
   return url;
 }
 
-function openMediaPreviewModal(url, title, subtitle) {
+function openMediaPreviewModal(url, title, subtitle, exportOpts) {
   if (!url) {
     showToast("Tidak ada file foto untuk ditampilkan.");
     return;
@@ -2659,13 +2662,35 @@ function openMediaPreviewModal(url, title, subtitle) {
   var titleEl = document.getElementById("mediaPreviewTitle");
   var subEl = document.getElementById("mediaPreviewSubtitle");
   var driveLink = document.getElementById("mediaPreviewDriveLink");
+  var shareBtn = document.getElementById("mediaPreviewShareBtn");
+  var dlBtn = document.getElementById("mediaPreviewDownloadBtn");
   if (!modal || !body) return;
 
   if (titleEl) titleEl.textContent = title || "Preview Foto";
   if (subEl) subEl.textContent = subtitle || "";
   if (driveLink) {
     driveLink.href = url;
-    driveLink.classList.toggle("hidden", String(url).indexOf("data:") === 0);
+    driveLink.classList.toggle("hidden", String(url).indexOf("data:") === 0 || !!(exportOpts && exportOpts.isGenerated));
+  }
+  if (dlBtn) {
+    if (exportOpts && exportOpts.filename) {
+      dlBtn.href = url;
+      dlBtn.download = exportOpts.filename;
+      dlBtn.classList.remove("hidden");
+    } else {
+      dlBtn.classList.add("hidden");
+    }
+  }
+  if (shareBtn) {
+    if (exportOpts && exportOpts.isGenerated) {
+      state._lastGeneratedImgUrl = url;
+      state._lastGeneratedImgName = exportOpts.filename || "rekap-kas.png";
+      state._lastGeneratedImgTitle = title || "Rekap Buku Kas";
+      shareBtn.classList.remove("hidden");
+    } else {
+      state._lastGeneratedImgUrl = "";
+      shareBtn.classList.add("hidden");
+    }
   }
 
   body.innerHTML = '<div class="media-preview-loading"><i class="fa-solid fa-spinner fa-spin" style="font-size:20px;"></i><span>Memuat preview...</span></div>';
@@ -3964,7 +3989,7 @@ function previewSabFoto(input) {
     if (wrap) wrap.classList.remove("hidden");
     toggleSabStickyPhoto(true);
     readSabFotoAuto();
-  }, { maxW: 1600, quality: 0.86 });
+  }, { maxW: 2048, quality: 0.92 });
 }
 
 async function readSabFotoAuto() {
@@ -4073,15 +4098,21 @@ async function readSabFotoAuto() {
       else calcOut += r.nominal;
     });
     var calcEnd = calcAwal + calcIn - calcOut;
+    var oddRows = parsedRows.filter(function(r) { return r.nominal % 1000 !== 0; });
+    var oddHint = oddRows.length
+      ? ('<div style="margin-top:4px; font-size:12px;"><strong>Cek nominal tidak kelipatan ribuan:</strong> ' +
+        oddRows.map(function(o) { return escapeHtml(o.keterangan) + " (" + formatRp(o.nominal) + ")"; }).join(", ") + "</div>")
+      : "";
+
     if (state.sabPhotoSaldoAkhir && calcAwal > 0 && calcEnd === state.sabPhotoSaldoAkhir) {
-      setSabOcrStatus('<i class="fa-solid fa-circle-check"></i> Foto terbaca otomatis (<strong>' + parsedRows.length + " baris</strong>) &bull; Saldo Akhir <strong>" + formatRp(calcEnd) + " COCOK 100%</strong> dengan buku kas!", "ok");
+      setSabOcrStatus('<i class="fa-solid fa-circle-check"></i> Foto terbaca otomatis (<strong>' + parsedRows.length + " baris</strong>) &bull; Saldo Akhir <strong>" + formatRp(calcEnd) + " COCOK 100%</strong> dengan buku kas!" + oddHint, "ok");
       showToast("Foto buku kas terbaca (" + parsedRows.length + " baris) & Saldo Akhir cocok!");
     } else if (state.sabPhotoSaldoAkhir) {
       var diff = calcEnd - state.sabPhotoSaldoAkhir;
-      setSabOcrStatus('<i class="fa-solid fa-triangle-exclamation"></i> Foto terbaca (<strong>' + parsedRows.length + " baris</strong>), namun ada selisih <strong>" + formatRp(Math.abs(diff)) + "</strong> dibanding Saldo Akhir di foto (" + formatRp(state.sabPhotoSaldoAkhir) + "). Silakan periksa tabel di bawah.", "warn");
+      setSabOcrStatus('<i class="fa-solid fa-triangle-exclamation"></i> Foto terbaca (<strong>' + parsedRows.length + " baris</strong>), ada selisih <strong>" + formatRp(Math.abs(diff)) + "</strong> dibanding Saldo Akhir di foto (" + formatRp(state.sabPhotoSaldoAkhir) + "). Silakan periksa tabel di bawah." + oddHint, "warn");
       showToast("Foto terbaca (" + parsedRows.length + " baris). Mohon cek selisih angka di tabel.");
     } else {
-      setSabOcrStatus('<i class="fa-solid fa-circle-check"></i> Foto terbaca otomatis (<strong>' + parsedRows.length + " baris</strong>). Silakan periksa tabel di bawah sebelum menyimpan.", "ok");
+      setSabOcrStatus('<i class="fa-solid fa-circle-check"></i> Foto terbaca otomatis (<strong>' + parsedRows.length + " baris</strong>). Silakan periksa tabel di bawah sebelum menyimpan." + oddHint, oddHint ? "warn" : "ok");
       showToast("Foto buku kas terbaca (" + parsedRows.length + " baris)!");
     }
   } catch (err) {
@@ -4689,4 +4720,378 @@ function parseBsiMutation() {
   document.getElementById("waPreviewCard").classList.remove("hidden");
   renderWaPreview();
   showToast("Berhasil membaca " + parsed.length + " mutasi rekening BSI.");
+}
+
+// =========================
+// GENERATOR GAMBAR PNG REKAP FEEDBACK (WA)
+// =========================
+function wrapCanvasTextLines(ctx, text, maxW) {
+  var words = String(text || "").split(/\s+/).filter(Boolean);
+  if (!words.length) return ["-"];
+  var lines = [];
+  var line = words[0];
+  for (var i = 1; i < words.length; i++) {
+    var test = line + " " + words[i];
+    if (ctx.measureText(test).width <= maxW) {
+      line = test;
+    } else {
+      lines.push(line);
+      line = words[i];
+    }
+  }
+  lines.push(line);
+  return lines;
+}
+
+function generateAccountingRecapPng(opts) {
+  var rows = opts.rows || [];
+  var hasAwal = opts.saldoAwal !== null && opts.saldoAwal !== undefined && !isNaN(opts.saldoAwal);
+  var saldoAwal = hasAwal ? Number(opts.saldoAwal) : 0;
+
+  var totIn = 0;
+  var totOut = 0;
+  rows.forEach(function(r) {
+    var nom = Number(r.nominal || 0);
+    if (r.jenis === "Pemasukan") totIn += nom;
+    else totOut += nom;
+  });
+  var saldoAkhir = saldoAwal + totIn - totOut;
+
+  var W = 1080;
+  var pad = 42;
+  var innerW = W - pad * 2;
+  var measureCanvas = document.createElement("canvas");
+  var mCtx = measureCanvas.getContext("2d");
+  mCtx.font = "500 18px Inter, Arial, sans-serif";
+
+  var colNoW = 46;
+  var colTglW = 112;
+  var colInW = 165;
+  var colOutW = 165;
+  var colKetW = innerW - colNoW - colTglW - colInW - colOutW - 18;
+
+  var prepared = rows.map(function(r, idx) {
+    var labelKet = (r.penerima ? r.penerima + " - " : "") + (r.keterangan || r.kategori || "-");
+    if (r.jenis === "Mutasi") {
+      labelKet += r.dompet_tujuan ? (" [Mutasi ke " + r.dompet_tujuan + "]") : " [Mutasi]";
+    }
+    var lines = wrapCanvasTextLines(mCtx, labelKet, colKetW);
+    var rowH = Math.max(42, 16 + lines.length * 24);
+    return {
+      no: idx + 1,
+      tgl: r.tanggal ? formatTanggalIndo(r.tanggal).slice(0, 5) : "-",
+      tglFull: r.tanggal ? formatTanggalIndo(r.tanggal) : "-",
+      lines: lines,
+      masuk: r.jenis === "Pemasukan" ? Number(r.nominal || 0) : 0,
+      keluar: r.jenis !== "Pemasukan" ? Number(r.nominal || 0) : 0,
+      isMutasi: r.jenis === "Mutasi",
+      rowH: rowH
+    };
+  });
+
+  var rowsHeight = prepared.reduce(function(acc, it) { return acc + it.rowH; }, 0);
+  if (!prepared.length) rowsHeight = 52;
+
+  var headerH = 118;
+  var kpiH = 98;
+  var tblHeadH = 44;
+  var tblFootH = 48;
+  var noteBoxH = 92;
+  var H = pad + headerH + kpiH + tblHeadH + rowsHeight + tblFootH + 22 + noteBoxH + pad;
+
+  var canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  var ctx = canvas.getContext("2d");
+
+  // Latar putih bersih
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  // Garis aksen atas
+  var grad = ctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, "#0284c7");
+  grad.addColorStop(1, "#059669");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, 8);
+
+  var y = pad + 8;
+  ctx.fillStyle = "#64748b";
+  ctx.font = "700 14px Inter, Arial, sans-serif";
+  ctx.fillText("YAYASAN ASH SHOLIHIN • KONFIRMASI REKAP KAS", pad, y + 14);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "700 28px Inter, Arial, sans-serif";
+  ctx.fillText(opts.title || "REKAP BUKU KAS", pad, y + 48);
+
+  ctx.fillStyle = "#475569";
+  ctx.font = "500 17px Inter, Arial, sans-serif";
+  ctx.fillText("Periode: " + (opts.periodLabel || "-") + "   •   " + rows.length + " Transaksi", pad, y + 76);
+
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(pad, y + 92);
+  ctx.lineTo(W - pad, y + 92);
+  ctx.stroke();
+
+  y += headerH - 8;
+
+  // Kotak KPI
+  var cards = hasAwal
+    ? [
+        { label: "SALDO AWAL", val: formatRp(saldoAwal), fg: "#0f172a", bg: "#f8fafc", bd: "#cbd5e1" },
+        { label: "TOTAL MASUK", val: formatRp(totIn), fg: "#059669", bg: "#ecfdf5", bd: "#a7f3d0" },
+        { label: "TOTAL KELUAR", val: formatRp(totOut), fg: "#dc2626", bg: "#fef2f2", bd: "#fecaca" },
+        { label: "SALDO AKHIR", val: formatRp(saldoAkhir), fg: "#0369a1", bg: "#eff6ff", bd: "#93c5fd" }
+      ]
+    : [
+        { label: "TOTAL MASUK", val: formatRp(totIn), fg: "#059669", bg: "#ecfdf5", bd: "#a7f3d0" },
+        { label: "TOTAL KELUAR", val: formatRp(totOut), fg: "#dc2626", bg: "#fef2f2", bd: "#fecaca" },
+        { label: "SELISIH PERIODE", val: formatRp(totIn - totOut), fg: "#0369a1", bg: "#eff6ff", bd: "#93c5fd" }
+      ];
+
+  var cardGap = 12;
+  var cardW = (innerW - cardGap * (cards.length - 1)) / cards.length;
+  cards.forEach(function(c, ci) {
+    var cx = pad + ci * (cardW + cardGap);
+    ctx.fillStyle = c.bg;
+    ctx.strokeStyle = c.bd;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx, y, cardW, 78, 10);
+    else ctx.rect(cx, y, cardW, 78);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 12px Inter, Arial, sans-serif";
+    ctx.fillText(c.label, cx + 14, y + 24);
+
+    ctx.fillStyle = c.fg;
+    ctx.font = "700 22px Inter, Arial, sans-serif";
+    ctx.fillText(c.val, cx + 14, y + 58);
+  });
+
+  y += kpiH;
+
+  // Header Tabel
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(pad, y, innerW, tblHeadH);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 15px Inter, Arial, sans-serif";
+  var xNo = pad + 10;
+  var xTgl = pad + colNoW + 8;
+  var xKet = pad + colNoW + colTglW + 12;
+  var xInRight = pad + innerW - colOutW - 18;
+  var xOutRight = pad + innerW - 12;
+
+  ctx.fillText("NO", xNo, y + 27);
+  ctx.fillText("TANGGAL", xTgl, y + 27);
+  ctx.fillText("URAIAN / KETERANGAN", xKet, y + 27);
+  ctx.textAlign = "right";
+  ctx.fillText("MASUK (Rp)", xInRight, y + 27);
+  ctx.fillText("KELUAR (Rp)", xOutRight, y + 27);
+  ctx.textAlign = "left";
+
+  y += tblHeadH;
+
+  if (!prepared.length) {
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 16px Inter, Arial, sans-serif";
+    ctx.fillText("Belum ada transaksi pada periode ini.", xKet, y + 32);
+    y += 52;
+  } else {
+    prepared.forEach(function(item, ri) {
+      if (ri % 2 === 1) {
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(pad, y, innerW, item.rowH);
+      }
+      ctx.fillStyle = "#475569";
+      ctx.font = "600 16px Inter, Arial, sans-serif";
+      ctx.fillText(String(item.no), xNo + 2, y + 27);
+      ctx.fillText(item.tglFull, xTgl, y + 27);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "500 17px Inter, Arial, sans-serif";
+      item.lines.forEach(function(ln, li) {
+        ctx.fillText(ln, xKet, y + 26 + li * 24);
+      });
+
+      ctx.textAlign = "right";
+      ctx.font = "700 17px Inter, Arial, sans-serif";
+      if (item.masuk > 0) {
+        ctx.fillStyle = "#059669";
+        ctx.fillText(item.masuk.toLocaleString("id-ID"), xInRight, y + 27);
+      } else {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText("-", xInRight, y + 27);
+      }
+      if (item.keluar > 0) {
+        ctx.fillStyle = item.isMutasi ? "#1d4ed8" : "#dc2626";
+        ctx.fillText(item.keluar.toLocaleString("id-ID"), xOutRight, y + 27);
+      } else {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText("-", xOutRight, y + 27);
+      }
+      ctx.textAlign = "left";
+
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad, y + item.rowH);
+      ctx.lineTo(pad + innerW, y + item.rowH);
+      ctx.stroke();
+
+      y += item.rowH;
+    });
+  }
+
+  // Baris Total
+  ctx.fillStyle = "#f1f5f9";
+  ctx.fillRect(pad, y, innerW, tblFootH);
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(pad, y);
+  ctx.lineTo(pad + innerW, y);
+  ctx.moveTo(pad, y + tblFootH);
+  ctx.lineTo(pad + innerW, y + tblFootH);
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "700 17px Inter, Arial, sans-serif";
+  ctx.fillText("TOTAL", xNo, y + 30);
+  if (hasAwal) {
+    ctx.fillStyle = "#0369a1";
+    ctx.fillText("Saldo Akhir: " + formatRp(saldoAkhir), xKet, y + 30);
+  }
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#059669";
+  ctx.fillText(totIn.toLocaleString("id-ID"), xInRight, y + 30);
+  ctx.fillStyle = "#dc2626";
+  ctx.fillText(totOut.toLocaleString("id-ID"), xOutRight, y + 30);
+  ctx.textAlign = "left";
+
+  y += tblFootH + 22;
+
+  // Catatan konfirmasi Pak Mardi
+  ctx.fillStyle = "#f8fafc";
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(pad, y, innerW, noteBoxH, 10);
+  else ctx.rect(pad, y, innerW, noteBoxH);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "700 16px Inter, Arial, sans-serif";
+  ctx.fillText("Catatan Konfirmasi:", pad + 16, y + 28);
+  ctx.fillStyle = "#334155";
+  ctx.font = "500 15.5px Inter, Arial, sans-serif";
+  ctx.fillText(opts.footerNote || "Mohon dicek kesesuaiannya dengan buku kas fisik. Jika ada selisih harap konfirmasi.", pad + 16, y + 54);
+  ctx.fillStyle = "#64748b";
+  ctx.font = "500 13px Inter, Arial, sans-serif";
+  ctx.fillText("Dicetak dari Sistem Keuangan Yayasan • " + formatTanggalIndo(todayISO()), pad + 16, y + 78);
+
+  return canvas.toDataURL("image/png");
+}
+
+function exportPreviewFeedbackImage() {
+  if (!state.waParsedRows || !state.waParsedRows.length) {
+    showToast("Belum ada baris transaksi di tabel preview.");
+    return;
+  }
+  var sabYm = (document.getElementById("sabMonth") && document.getElementById("sabMonth").value) || currentMonthISO();
+  var labelBulan = formatMonthLabelIndo(sabYm);
+  var awalEl = document.getElementById("sabSaldoAwal");
+  var hasAwal = awalEl && String(awalEl.value).trim() !== "";
+  var awalVal = hasAwal ? Number(awalEl.value || 0) : null;
+  var rowsSorted = state.waParsedRows.slice().sort(function(a, b) {
+    return String(a.tanggal).localeCompare(String(b.tanggal));
+  });
+
+  var pngUrl = generateAccountingRecapPng({
+    title: "REKAP BUKU KAS SAB ASH SHOLIHIN",
+    periodLabel: labelBulan,
+    saldoAwal: awalVal,
+    rows: rowsSorted,
+    footerNote: "Mohon dicek kembali Pak Mardi (Bendahara SAB). Bila sudah cocok atau ada selisih mohon info."
+  });
+  var fname = "Rekap-SAB-" + sabYm + ".png";
+  openMediaPreviewModal(pngUrl, "Gambar Feedback SAB (" + labelBulan + ")", "Siap dikirim ke WhatsApp Pak Mardi untuk pengecekan ulang", {
+    isGenerated: true,
+    filename: fname
+  });
+}
+
+function exportLaporanFeedbackImage() {
+  var isBendahara = state.user && state.user.role === "bendahara";
+  var month = document.getElementById("filterTrxMonth") ? document.getElementById("filterTrxMonth").value : "";
+  var filterUnit = document.getElementById("filterTrxUnit") ? document.getElementById("filterTrxUnit").value : "";
+  var targetUnit = filterUnit || (isBendahara ? "Semua Unit" : state.user.unit);
+  var rows = getFilteredTransaksi()
+    .filter(function(t) { return t.status !== "Ditolak"; })
+    .sort(function(a, b) {
+      if (a.tanggal < b.tanggal) return -1;
+      if (a.tanggal > b.tanggal) return 1;
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+  if (!rows.length) {
+    showToast("Tidak ada transaksi pada filter/bulan ini untuk dibuat gambar.");
+    return;
+  }
+  var saldoAwal = month ? computeOpeningBalance(month, targetUnit) : null;
+  var labelPeriode = month ? formatMonthLabelIndo(month) : "Semua Periode";
+  var isSabUnit = /pdam|sab|air bersih/i.test(targetUnit);
+  var title = isSabUnit
+    ? "REKAP BUKU KAS SAB ASH SHOLIHIN"
+    : ("REKAP KAS UNIT: " + targetUnit.toUpperCase());
+
+  var pngUrl = generateAccountingRecapPng({
+    title: title,
+    periodLabel: labelPeriode,
+    saldoAwal: saldoAwal,
+    rows: rows,
+    footerNote: isSabUnit
+      ? "Mohon dicek kembali Pak Mardi (Bendahara SAB). Bila sudah cocok atau ada selisih mohon info."
+      : ("Rekap transaksi unit " + targetUnit + " untuk pengecekan bersama.")
+  });
+  var safeSlug = targetUnit.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  var fname = "Rekap-" + safeSlug + "-" + (month || "semua") + ".png";
+  openMediaPreviewModal(pngUrl, "Gambar Rekap WA (" + targetUnit + ")", labelPeriode + " • Siap kirim ke WhatsApp", {
+    isGenerated: true,
+    filename: fname
+  });
+}
+
+async function shareGeneratedFeedbackImage() {
+  var dataUrl = state._lastGeneratedImgUrl;
+  var fname = state._lastGeneratedImgName || "rekap-kas.png";
+  var title = state._lastGeneratedImgTitle || "Rekap Buku Kas";
+  if (!dataUrl) return;
+  try {
+    var blob = await (await fetch(dataUrl)).blob();
+    var file = new File([blob], fname, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title: title,
+        text: title + " - mohon dicek kesesuaiannya.",
+        files: [file]
+      });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+  }
+  // Fallback download jika browser desktop tidak mendukung Web Share file
+  var a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast("Gambar disimpan (" + fname + "). Silakan kirim lewat WhatsApp.");
 }

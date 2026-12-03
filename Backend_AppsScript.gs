@@ -1080,11 +1080,13 @@ function callGeminiSabOcr(apiKey, mimeType, base64Data, hintMonth) {
     '}\n' +
     "Aturan penting:\n" +
     "1. Semua angka Rupiah harus integer murni tanpa titik/koma (contoh: 1.738.000 -> 1738000, 205.000 -> 205000).\n" +
-    "2. Abaikan angka yang dicoret, hanya baca angka final yang berlaku.\n" +
-    "3. Jangan lewatkan baris berulang dengan nominal sama (misal beberapa kali Pulsa Air di tanggal berbeda).\n" +
-    "4. Jika tanggal hanya tertulis DD-MM-YY (misal 05-10-26), konversi ke YYYY-MM-DD (2026-10-05). Jika baris tidak ada tanggal, kosongkan \"\". Bulan referensi: " + (hintMonth || "sesuai judul foto") + ".\n" +
-    "5. Pastikan kolom MASUK masuk ke field masuk (keluar=0), dan kolom KELUAR masuk ke field keluar (masuk=0).\n" +
-    "6. Jangan gabungkan total footer menjadi baris transaksi di rows.";
+    "2. Hati-hati terhadap angka nol di akhir: pada buku kas ini nominal hampir selalu kelipatan ribuan (.000). Jika nol paling kanan agak tipis/kabur (misal pulsa 205.000 terlihat seperti 20.500 padahal baris pulsa lain 205.000), baca sebagai 205000.\n" +
+    "3. Hati-hati terhadap baris yang memiliki angka dicoret lalu ditulis ulang di samping/atas/bawahnya atau bertanda panah (misal 1.738.000 yang ada coretan di atasnya) — WAJIB tetap masukkan baris tersebut ke `rows` dengan angka finalnya!\n" +
+    "4. Jangan lewatkan baris berulang dengan nominal sama (misal beberapa kali Pulsa Air di tanggal berbeda).\n" +
+    "5. Jika tanggal hanya tertulis DD-MM-YY (misal 05-10-26), konversi ke YYYY-MM-DD (2026-10-05). Jika baris tidak ada tanggal, kosongkan \"\". Bulan referensi: " + (hintMonth || "sesuai judul foto") + ".\n" +
+    "6. Pastikan kolom MASUK masuk ke field masuk (keluar=0), dan kolom KELUAR masuk ke field keluar (masuk=0).\n" +
+    "7. PENGECEKAN MATEMATIKA WAJIB sebelum menulis JSON: hitung jumlah `masuk` seluruh baris harus SAMA DENGAN `total_masuk` di footer, dan jumlah `keluar` seluruh baris harus SAMA DENGAN `total_keluar` di footer (serta `saldo_awal + total_masuk - total_keluar == saldo_akhir`). Jika berbeda, periksa ulang setiap baris (baris yang terlewat atau kurang 0) sampai totalnya tepat!\n" +
+    "8. Jangan gabungkan total footer menjadi baris transaksi di rows.";
 
   var reqBody = {
     contents: [
@@ -1096,7 +1098,8 @@ function callGeminiSabOcr(apiKey, mimeType, base64Data, hintMonth) {
       }
     ],
     generationConfig: {
-      temperature: 0.1,
+      temperature: 0.05,
+      maxOutputTokens: 4096,
       responseMimeType: "application/json"
     }
   };
