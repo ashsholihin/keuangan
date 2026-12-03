@@ -1616,6 +1616,20 @@ function renderDepotSection() {
   if (expDateEl && !expDateEl.value) expDateEl.value = today;
   var waDateEl = document.getElementById("depotWaDate");
   if (waDateEl && !waDateEl.value) waDateEl.value = today;
+  var waWeekStartEl = document.getElementById("depotWaWeekStart");
+  var waWeekEndEl = document.getElementById("depotWaWeekEnd");
+  if (waWeekStartEl && waWeekEndEl && (!waWeekStartEl.value || !waWeekEndEl.value)) {
+    var nowDt = new Date();
+    var dayOfWeek = nowDt.getDay(); // 0=Minggu .. 6=Sabtu
+    var diffToMon = dayOfWeek === 0 ? -6 : (1 - dayOfWeek);
+    var monDt = new Date(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate() + diffToMon);
+    var sunDt = new Date(monDt.getFullYear(), monDt.getMonth(), monDt.getDate() + 6);
+    var fmtLocal = function(d) {
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    };
+    if (!waWeekStartEl.value) waWeekStartEl.value = fmtLocal(monDt);
+    if (!waWeekEndEl.value) waWeekEndEl.value = fmtLocal(sunDt);
+  }
   var waMonthEl = document.getElementById("depotWaMonth");
   if (waMonthEl && !waMonthEl.value) waMonthEl.value = currentMonthISO();
 
@@ -1977,6 +1991,118 @@ async function submitDepotSetoran() {
   }
 }
 
+function copyDepotWaOutput(outText, toastMsg) {
+  var outArea = document.getElementById("depotWaOutput");
+  outArea.value = outText;
+  outArea.classList.remove("hidden");
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(outText).then(function() {
+      showToast(toastMsg || "Laporan WA berhasil disalin!");
+    }).catch(function() {
+      showToast("Laporan siap disalin di kotak bawah.");
+    });
+  } else {
+    showToast("Laporan siap disalin di kotak bawah.");
+  }
+}
+
+function buildDepotPeriodWaText(title, periodLine, trx, includeSalesQty, includeExtraNotes) {
+  var inPersonal = 0, inAgen = 0, inJerigen = 0, inKecil = 0, inLain = 0;
+  var qtyAgen = 0, qtyPersonal = 0, qtyJerigen = 0, qtyKecil = 0, qtyGratis = 0;
+  var outList = [];
+  var totalOut = 0;
+
+  trx.forEach(function(t) {
+    var nom = Number(t.nominal || 0);
+    if (t.jenis === "Pemasukan") {
+      var kat = String(t.kategori || "").toLowerCase();
+      var ket = String(t.keterangan || "");
+      var qMatch = ket.match(/(\d[\d\.]*)/);
+      var qNum = qMatch ? Number(qMatch[1].replace(/\./g, "")) : 0;
+
+      if (kat.indexOf("personal") !== -1) {
+        inPersonal += nom;
+        qtyPersonal += qNum || Math.round(nom / 7000);
+      } else if (kat.indexOf("agen") !== -1) {
+        inAgen += nom;
+        qtyAgen += qNum || Math.round(nom / 6000);
+      } else if (kat.indexOf("jerigen") !== -1) {
+        inJerigen += nom;
+        if (/paket/i.test(ket)) qtyJerigen += (qNum || 1) * 3;
+        else qtyJerigen += qNum || Math.round(nom / 3000);
+      } else if (kat.indexOf("kecil") !== -1) {
+        inKecil += nom;
+        qtyKecil += qNum || Math.round(nom / 5000);
+      } else if (kat.indexOf("gratis") !== -1) {
+        qtyGratis += qNum || 1;
+      } else {
+        inLain += nom;
+      }
+    } else if (t.jenis === "Pengeluaran") {
+      totalOut += nom;
+      var dParts = String(t.tanggal).split("-");
+      var tglShort = dParts.length === 3 ? Number(dParts[2]) + "/" + Number(dParts[1]) + "/" + dParts[0].slice(2) : t.tanggal;
+      outList.push("- *" + tglShort + "* " + t.keterangan + " Rp." + nom.toLocaleString("id-ID"));
+    }
+  });
+
+  var totalIn = inPersonal + inAgen + inJerigen + inKecil + inLain;
+  var saldo = totalIn - totalOut;
+
+  var lines = [
+    "*" + title + "*",
+    "*_Ash Shalihin Water_*",
+    periodLine,
+    ""
+  ];
+
+  if (includeSalesQty) {
+    lines.push(
+      "A. *Sales:*",
+      "✅ Air Mineral Agen : " + qtyAgen + " galon",
+      "✅ Air Mineral Personal : " + qtyPersonal + " galon",
+      "✅ Air Masak : " + qtyJerigen + " jerigen",
+      "✅ Galon Kecil : " + qtyKecil + " galon",
+      "✅ Galon Terjual : " + (qtyAgen + qtyPersonal + qtyKecil) + " galon" + (qtyGratis ? " (+ " + qtyGratis + " gratis)" : ""),
+      ""
+    );
+  }
+
+  lines.push(
+    "💰 *Cash In :*",
+    "*Personal : Rp." + inPersonal.toLocaleString("id-ID") + ",00*",
+    "*Agen : Rp." + inAgen.toLocaleString("id-ID") + ",00*",
+    "*Jerigen : Rp." + inJerigen.toLocaleString("id-ID") + ",00*"
+  );
+  if (inKecil > 0) lines.push("*Galon Kecil : Rp." + inKecil.toLocaleString("id-ID") + ",00*");
+  if (inLain > 0) lines.push("*Lainnya : Rp." + inLain.toLocaleString("id-ID") + ",00*");
+  lines.push(
+    "",
+    "*TOTAL : Rp." + totalIn.toLocaleString("id-ID") + ",00*",
+    "*Cash Out : Rp." + totalOut.toLocaleString("id-ID") + ",00*",
+    "💰 *Saldo : Rp." + saldo.toLocaleString("id-ID") + ",00*",
+    ""
+  );
+  if (outList.length) {
+    lines = lines.concat(outList);
+  } else {
+    lines.push("- Belum ada pengeluaran pada periode ini");
+  }
+
+  if (includeExtraNotes) {
+    var extraNoteEl = document.getElementById("depotWaExtraNote");
+    if (extraNoteEl && extraNoteEl.value.trim()) {
+      lines.push("", "Catatan :");
+      extraNoteEl.value.trim().split(/\r?\n/).forEach(function(line, idx) {
+        if (line.trim()) lines.push("*(" + (idx + 1) + ")* " + line.trim());
+      });
+    }
+  }
+
+  return lines.join("\n");
+}
+
 function generateDepotWaText() {
   var month = document.getElementById("depotWaMonth").value || currentMonthISO();
   var monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -1989,67 +2115,36 @@ function generateDepotWaText() {
       String(t.tanggal).slice(0, 7) === month;
   });
 
-  var inPersonal = 0, inAgen = 0, inJerigen = 0, inLain = 0;
-  var outList = [];
-  var totalOut = 0;
+  var outText = buildDepotPeriodWaText("Monthly Report", "Bulan: " + labelBulan, trx, false, false);
+  copyDepotWaOutput(outText, "Monthly Report WA berhasil disalin!");
+}
 
-  trx.forEach(function(t) {
-    var nom = Number(t.nominal || 0);
-    if (t.jenis === "Pemasukan") {
-      var kat = String(t.kategori || "").toLowerCase();
-      if (kat.indexOf("personal") !== -1) inPersonal += nom;
-      else if (kat.indexOf("agen") !== -1) inAgen += nom;
-      else if (kat.indexOf("jerigen") !== -1) inJerigen += nom;
-      else inLain += nom;
-    } else if (t.jenis === "Pengeluaran") {
-      totalOut += nom;
-      var dParts = String(t.tanggal).split("-");
-      var tglShort = dParts.length === 3 ? Number(dParts[2]) + "/" + Number(dParts[1]) + "/" + dParts[0].slice(2) : t.tanggal;
-      outList.push("- *" + tglShort + "* " + t.keterangan + " Rp." + nom.toLocaleString("id-ID"));
-    }
+function generateDepotWeeklyWaText() {
+  var startDate = document.getElementById("depotWaWeekStart").value;
+  var endDate = document.getElementById("depotWaWeekEnd").value;
+  if (!startDate || !endDate) {
+    showToast("Pilih tanggal awal dan akhir mingguan.");
+    return;
+  }
+  if (startDate > endDate) {
+    var tmp = startDate;
+    startDate = endDate;
+    endDate = tmp;
+  }
+
+  var trx = state.transaksi.filter(function(t) {
+    var tg = String(t.tanggal || "");
+    return t.unit === "Depot Air" &&
+      t.status !== "Ditolak" &&
+      tg >= startDate &&
+      tg <= endDate;
+  }).slice().sort(function(a, b) {
+    return String(a.tanggal).localeCompare(String(b.tanggal));
   });
 
-  var totalIn = inPersonal + inAgen + inJerigen + inLain;
-  var saldo = totalIn - totalOut;
-
-  var lines = [
-    "*Monthly Report*",
-    "*_Ash Shalihin Water_*",
-    "Bulan: " + labelBulan,
-    "",
-    "💰 *Cash In :*",
-    "*Personal : Rp." + inPersonal.toLocaleString("id-ID") + ",00*",
-    "*Agen : Rp." + inAgen.toLocaleString("id-ID") + ",00*",
-    "*Jerigen : Rp." + inJerigen.toLocaleString("id-ID") + ",00*"
-  ];
-  if (inLain > 0) lines.push("*Lainnya : Rp." + inLain.toLocaleString("id-ID") + ",00*");
-  lines.push(
-    "",
-    "*TOTAL : Rp." + totalIn.toLocaleString("id-ID") + ",00*",
-    "*Cash Out : Rp." + totalOut.toLocaleString("id-ID") + ",00*",
-    "💰 *Saldo : Rp." + saldo.toLocaleString("id-ID") + ",00*",
-    ""
-  );
-  if (outList.length) {
-    lines = lines.concat(outList);
-  } else {
-    lines.push("- Belum ada pengeluaran bulan ini");
-  }
-
-  var outText = lines.join("\n");
-  var outArea = document.getElementById("depotWaOutput");
-  outArea.value = outText;
-  outArea.classList.remove("hidden");
-
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(outText).then(function() {
-      showToast("Laporan WA berhasil disalin! Tinggal paste ke grup WA.");
-    }).catch(function() {
-      showToast("Laporan siap disalin di kotak bawah.");
-    });
-  } else {
-    showToast("Laporan siap disalin di kotak bawah.");
-  }
+  var periodLine = "Periode: " + formatTanggalIndo(startDate) + " s/d " + formatTanggalIndo(endDate);
+  var outText = buildDepotPeriodWaText("Weekly Report", periodLine, trx, true, true);
+  copyDepotWaOutput(outText, "Weekly Report WA berhasil disalin!");
 }
 
 function generateDepotDailyWaText() {
