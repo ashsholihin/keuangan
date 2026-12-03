@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203ad">
+  <link rel="stylesheet" href="style.css?v=20261203ae">
 </head>
 <body>
 
@@ -664,15 +664,18 @@
         </div>
       </section>
 
-      <!-- TAB 2B: IMPORT CHAT WA / MUTASI BANK BSI -->
+      <!-- TAB 2B: IMPORT CHAT WA / MUTASI BANK BSI / BUKU KAS SAB -->
       <section id="tabImportWa" class="tab-panel hidden">
         <div class="card">
-          <div class="jenis-switch bendahara-only hidden" style="grid-template-columns:1fr 1fr; margin-bottom:14px;">
+          <div class="jenis-switch bendahara-only hidden" style="grid-template-columns:repeat(3, 1fr); margin-bottom:14px;">
             <div class="jenis-opt active-masuk" id="impOptWa" onclick="setImportMode('wa')">
-              <i class="fa-brands fa-whatsapp"></i> Laporan WA Unit
+              <i class="fa-brands fa-whatsapp"></i> WA Unit
             </div>
             <div class="jenis-opt" id="impOptBsi" onclick="setImportMode('bsi')">
-              <i class="fa-solid fa-building-columns"></i> Mutasi Rekening BSI
+              <i class="fa-solid fa-building-columns"></i> Bank BSI
+            </div>
+            <div class="jenis-opt" id="impOptSab" onclick="setImportMode('sab')">
+              <i class="fa-solid fa-faucet-drip"></i> Buku Kas SAB
             </div>
           </div>
 
@@ -753,6 +756,66 @@
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
               <button type="button" class="btn btn-dark" onclick="parseBsiMutation()">
                 <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Mutasi BSI
+              </button>
+              <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
+            </div>
+          </div>
+
+          <div id="sabImportPanel" class="hidden">
+            <div class="card-header">
+              <h2 class="card-title"><i class="fa-solid fa-faucet-drip text-blue"></i> Input Rekap Foto Buku Kas SAB</h2>
+            </div>
+            <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+              Salin catatan bulanan dari foto buku kas Bendahara SAB. Ketik ringkas per baris (pakai <strong>+</strong> untuk masuk, <strong>-</strong> untuk keluar, contoh: <code>05 pulsa air GRF -205rb</code>, <code>tarikan air BNG +1056rb</code>, <code>mutasi Ambulance u/ Sosial -500rb</code>) lalu cek kesesuaian Saldo Akhirnya.
+            </p>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="sabMonth">Bulan Buku Kas</label>
+                <select id="sabMonth"></select>
+              </div>
+              <div class="form-group">
+                <label for="sabDompet">Dompet SAB</label>
+                <select id="sabDompet" onchange="if(state.waParsedRows.length) renderWaPreview()"></select>
+              </div>
+              <div class="form-group">
+                <label for="sabUnit">Unit Terkait</label>
+                <select id="sabUnit"></select>
+              </div>
+              <div class="form-group">
+                <label for="sabSaldoAwal">Saldo Awal di Foto (Rp, Opsional)</label>
+                <input type="number" id="sabSaldoAwal" inputmode="numeric" placeholder="misal: 32183000" oninput="if(state.importMode==='sab'&&state.waParsedRows.length) renderWaPreview()">
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="sabFotoFile">Upload Foto Buku Kas SAB (Opsional, jadi bukti arsip)</label>
+              <input type="file" id="sabFotoFile" accept="image/*" onchange="previewSabFoto(this)">
+              <div id="sabFotoPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
+                <img id="sabFotoPreviewImg" alt="Preview foto buku kas SAB" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearSabFoto()">Hapus Foto</button>
+              </div>
+            </div>
+
+            <div class="pos-chip-row" style="margin-bottom:8px;">
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('05 pulsa air GRF -205rb')">+ Pulsa Air (205rb)</button>
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('tarikan air BNG +')">+ Tarikan Air</button>
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('27 beli pralon -')">+ Pralon / Pipa</button>
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('u/ Petugas Air -1200rb')">+ Honor Petugas</button>
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('mutasi Ambulance u/ Sosial Ambulance -500rb')">+ Mutasi Unit</button>
+            </div>
+
+            <div class="form-group">
+              <label for="sabImportText">Daftar Baris Transaksi Buku Kas SAB</label>
+              <textarea id="sabImportText" rows="8" placeholder="Contoh:&#10;05 pulsa air GRF -205rb&#10;12 pulsa air BNG -205rb&#10;27 beli pralon ke GD (Rohiman) -1738rb&#10;tarikan air BNG +1056rb&#10;tarikan air GRF +1467rb&#10;mutasi Ambulance u/ Sosial Ambulance -500rb&#10;u/ Petugas Air -1200rb"></textarea>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-dark" onclick="parseSabText()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Catatan SAB
+              </button>
+              <button type="button" class="btn btn-outline" onclick="addBlankSabRow()">
+                <i class="fa-solid fa-plus"></i> Tambah Baris di Tabel
               </button>
               <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
             </div>
@@ -1240,7 +1303,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261203ad"></script>
-  <script src="app.js?v=20261203ad"></script>
+  <script src="config.js?v=20261203ae"></script>
+  <script src="app.js?v=20261203ae"></script>
 </body>
 </html>

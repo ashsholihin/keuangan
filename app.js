@@ -48,6 +48,7 @@ var state = {
   ambCashBuktiBase64: "",
   editAmbFotoBase64: "",
   editTrxBuktiBase64: "",
+  sabFotoBase64: "",
   importMode: "wa",
   laporanView: "keuangan",
   initialTabSelected: false
@@ -667,6 +668,24 @@ function populateSelects() {
   populateMonthSelect("depotWaMonth", currentMonthISO(), false);
   populateMonthSelect("ambFilterMonth", currentMonthISO(), false);
   populateMonthSelect("bendAmbMonth", currentMonthISO(), false);
+  populateMonthSelect("sabMonth", currentMonthISO(), false);
+
+  // Populate dropdowns Buku Kas SAB (Bendahara)
+  var sabDompetSel = document.getElementById("sabDompet");
+  var sabUnitSel = document.getElementById("sabUnit");
+  if (sabDompetSel && sabUnitSel) {
+    sabDompetSel.innerHTML = "";
+    myWallets.forEach(function(name) {
+      sabDompetSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>");
+    });
+    if (myWallets.indexOf("Kas Tunai PDAM") !== -1) sabDompetSel.value = "Kas Tunai PDAM";
+
+    sabUnitSel.innerHTML = "";
+    unitOptions.forEach(function(u) {
+      sabUnitSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + "</option>");
+    });
+    if (unitOptions.indexOf("PDAM Masjid") !== -1) sabUnitSel.value = "PDAM Masjid";
+  }
 
   setJenis(state.currentJenis);
 }
@@ -1644,10 +1663,15 @@ function parseWaReport() {
 function renderWaPreview() {
   var rows = state.waParsedRows;
   var isBsi = state.importMode === "bsi";
+  var isSab = state.importMode === "sab";
   document.getElementById("waPreviewCount").textContent = rows.length;
 
   var bsiDompet = document.getElementById("bsiDompet") ? document.getElementById("bsiDompet").value : "";
   var bsiMutasiTarget = document.getElementById("bsiMutasiTarget") ? document.getElementById("bsiMutasiTarget").value : "";
+  var sabDompet = document.getElementById("sabDompet") ? document.getElementById("sabDompet").value : "Kas Tunai PDAM";
+  var walletOpts = (state.allDompetNames && state.allDompetNames.length)
+    ? state.allDompetNames
+    : (state.dompet || []).map(function(d) { return d.nama_dompet; });
 
   var totIn = 0;
   var totOut = 0;
@@ -1661,24 +1685,34 @@ function renderWaPreview() {
     else if (r.jenis === "Mutasi") totMut += nom;
 
     var alurHint = "";
-    if (isBsi) {
+    if (isBsi || isSab) {
+      var activeDompet = isSab ? sabDompet : bsiDompet;
       if (r.jenis === "Mutasi") {
-        alurHint = '<div style="font-size:11px; color:var(--blue); margin-top:4px;">' +
-          escapeHtml(r.dompet_sumber || bsiDompet) + " &rarr; " + escapeHtml(r.dompet_tujuan || bsiMutasiTarget) + "</div>";
+        if (isSab) {
+          var curDst = r.dompet_tujuan || "Rekening Yayasan";
+          var dstOptsHtml = walletOpts.map(function(w) {
+            return '<option value="' + escapeHtml(w) + '"' + (w === curDst ? " selected" : "") + ">" + escapeHtml(w) + "</option>";
+          }).join("");
+          alurHint = '<div style="font-size:11px; color:var(--blue); margin-top:4px;">Tujuan Mutasi:' +
+            '<select onchange="updateWaRow(' + idx + ', \'dompet_tujuan\', this.value)" style="margin-top:2px;">' + dstOptsHtml + "</select></div>";
+        } else {
+          alurHint = '<div style="font-size:11px; color:var(--blue); margin-top:4px;">' +
+            escapeHtml(r.dompet_sumber || bsiDompet) + " &rarr; " + escapeHtml(r.dompet_tujuan || bsiMutasiTarget) + "</div>";
+        }
       }
-      var dupFound = state.transaksi.some(function(tx) {
+      var dupFound = nom > 0 && state.transaksi.some(function(tx) {
         return tx.status !== "Ditolak" &&
           String(tx.tanggal) === String(r.tanggal) &&
           Math.abs(Number(tx.nominal || 0) - nom) < 0.01 &&
-          (tx.dompet_tujuan === (r.dompet_tujuan || bsiDompet) || tx.dompet_sumber === (r.dompet_sumber || bsiDompet));
+          (tx.dompet_tujuan === (r.dompet_tujuan || activeDompet) || tx.dompet_sumber === (r.dompet_sumber || activeDompet));
       });
       if (dupFound) {
         alurHint += '<div style="font-size:11px; color:var(--amber); margin-top:2px;">Kemungkinan sudah tercatat</div>';
       }
     }
 
-    var donaturField = isBsi
-      ? '<input type="text" placeholder="Nama donatur / pengirim" value="' + escapeHtml(r.penerima || "") + '" onchange="updateWaRow(' + idx + ', \'penerima\', this.value)" style="margin-bottom:4px;">'
+    var donaturField = (isBsi || isSab)
+      ? '<input type="text" placeholder="' + (isSab ? "Pihak / catatan (opsional)" : "Nama donatur / pengirim") + '" value="' + escapeHtml(r.penerima || "") + '" onchange="updateWaRow(' + idx + ', \'penerima\', this.value)" style="margin-bottom:4px;">'
       : "";
 
     html +=
@@ -1687,7 +1721,7 @@ function renderWaPreview() {
         '<td data-label="Jenis" class="cell-stack"><select onchange="updateWaRow(' + idx + ', \'jenis\', this.value)">' +
           '<option value="Pemasukan"' + (r.jenis === "Pemasukan" ? " selected" : "") + ">Pemasukan</option>" +
           '<option value="Pengeluaran"' + (r.jenis === "Pengeluaran" ? " selected" : "") + ">Pengeluaran</option>" +
-          (isBsi ? '<option value="Mutasi"' + (r.jenis === "Mutasi" ? " selected" : "") + ">Mutasi</option>" : "") +
+          ((isBsi || isSab) ? '<option value="Mutasi"' + (r.jenis === "Mutasi" ? " selected" : "") + ">Mutasi</option>" : "") +
         "</select></td>" +
         '<td data-label="Kategori" class="cell-stack"><input type="text" value="' + escapeHtml(r.kategori) + '" onchange="updateWaRow(' + idx + ', \'kategori\', this.value)">' + alurHint + "</td>" +
         '<td data-label="Nominal (Rp)" class="cell-stack"><input type="number" inputmode="decimal" min="0.01" step="any" value="' + nom + '" onchange="updateWaRow(' + idx + ', \'nominal\', Number(this.value))"></td>' +
@@ -1701,20 +1735,50 @@ function renderWaPreview() {
   document.getElementById("waNettoLabel").textContent = formatRp(Math.max(netto, 0));
 
   var autoMutasiWrap = document.getElementById("waAutoMutasi").parentElement;
-  autoMutasiWrap.classList.toggle("hidden", isBsi || netto <= 0 || document.getElementById("waDompet").value === "Rekening Yayasan");
+  autoMutasiWrap.classList.toggle("hidden", isBsi || isSab || netto <= 0 || document.getElementById("waDompet").value === "Rekening Yayasan");
 
-  document.getElementById("waPreviewSummary").innerHTML = isBsi
-    ? ('<div class="stat-card"><div class="stat-label">Kredit (Masuk)</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
-       '<div class="stat-card"><div class="stat-label">Debet Biaya</div><div class="stat-value text-red">' + formatRp(totOut) + "</div></div>" +
-       '<div class="stat-card"><div class="stat-label">Mutasi Transfer</div><div class="stat-value text-blue">' + formatRp(totMut) + "</div></div>")
-    : ('<div class="stat-card"><div class="stat-label">Total Pemasukan</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
-       '<div class="stat-card"><div class="stat-label">Total Pengeluaran</div><div class="stat-value text-red">' + formatRp(totOut) + "</div></div>" +
-       '<div class="stat-card"><div class="stat-label">Selisih (Saldo Bersih)</div><div class="stat-value ' + (netto >= 0 ? "text-blue" : "text-red") + '">' + formatRp(netto) + "</div></div>");
+  if (isSab) {
+    var sabAwalEl = document.getElementById("sabSaldoAwal");
+    var hasAwal = sabAwalEl && String(sabAwalEl.value).trim() !== "";
+    var sabAwal = hasAwal ? Number(sabAwalEl.value || 0) : 0;
+    var totKeluarAll = totOut + totMut;
+    var sabAkhir = sabAwal + totIn - totKeluarAll;
+    document.getElementById("waPreviewSummary").innerHTML =
+      '<div class="stat-card"><div class="stat-label">Total Masuk</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
+      '<div class="stat-card"><div class="stat-label">Total Keluar / Mutasi</div><div class="stat-value text-red">' + formatRp(totKeluarAll) + "</div></div>" +
+      '<div class="stat-card"><div class="stat-label">' + (hasAwal ? "Perkiraan Saldo Akhir (Cek Foto)" : "Selisih Bulan Ini") + '</div><div class="stat-value text-blue">' + formatRp(hasAwal ? sabAkhir : (totIn - totKeluarAll)) + "</div>" +
+        (hasAwal ? '<div style="font-size:11px; color:var(--muted); margin-top:2px;">Awal ' + formatRp(sabAwal) + "</div>" : "") + "</div>";
+  } else {
+    document.getElementById("waPreviewSummary").innerHTML = isBsi
+      ? ('<div class="stat-card"><div class="stat-label">Kredit (Masuk)</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
+         '<div class="stat-card"><div class="stat-label">Debet Biaya</div><div class="stat-value text-red">' + formatRp(totOut) + "</div></div>" +
+         '<div class="stat-card"><div class="stat-label">Mutasi Transfer</div><div class="stat-value text-blue">' + formatRp(totMut) + "</div></div>")
+      : ('<div class="stat-card"><div class="stat-label">Total Pemasukan</div><div class="stat-value text-green">' + formatRp(totIn) + "</div></div>" +
+         '<div class="stat-card"><div class="stat-label">Total Pengeluaran</div><div class="stat-value text-red">' + formatRp(totOut) + "</div></div>" +
+         '<div class="stat-card"><div class="stat-label">Selisih (Saldo Bersih)</div><div class="stat-value ' + (netto >= 0 ? "text-blue" : "text-red") + '">' + formatRp(netto) + "</div></div>");
+  }
 }
 
 function updateWaRow(idx, field, val) {
   if (!state.waParsedRows[idx]) return;
-  state.waParsedRows[idx][field] = val;
+  var r = state.waParsedRows[idx];
+  r[field] = val;
+  if (field === "jenis" && state.importMode === "sab") {
+    var sabDom = (document.getElementById("sabDompet") && document.getElementById("sabDompet").value) || "Kas Tunai PDAM";
+    if (val === "Pemasukan") {
+      r.dompet_sumber = "";
+      r.dompet_tujuan = sabDom;
+    } else if (val === "Pengeluaran") {
+      r.dompet_sumber = sabDom;
+      r.dompet_tujuan = "";
+    } else if (val === "Mutasi") {
+      r.dompet_sumber = sabDom;
+      if (!r.dompet_tujuan || r.dompet_tujuan === sabDom) r.dompet_tujuan = "Rekening Yayasan";
+    }
+    if (!r.kategori || r.kategori === "Transfer Antar Rekening" || r.kategori === "Setoran PDAM Masjid") {
+      r.kategori = guessSabCategory(val, r.keterangan);
+    }
+  }
   renderWaPreview();
 }
 
@@ -1731,9 +1795,12 @@ function clearWaImport() {
   var waTxt = document.getElementById("waImportText");
   var bsiTxt = document.getElementById("bsiImportText");
   var bsiFile = document.getElementById("bsiPdfFile");
+  var sabTxt = document.getElementById("sabImportText");
   if (waTxt) waTxt.value = "";
   if (bsiTxt) bsiTxt.value = "";
   if (bsiFile) bsiFile.value = "";
+  if (sabTxt) sabTxt.value = "";
+  clearSabFoto();
   state.waParsedRows = [];
   document.getElementById("waPreviewCard").classList.add("hidden");
 }
@@ -1741,14 +1808,15 @@ function clearWaImport() {
 async function submitWaBatch() {
   if (!state.waParsedRows.length) return;
   var isBsi = state.importMode === "bsi";
+  var isSab = state.importMode === "sab";
   var unit = isBsi
     ? (document.getElementById("bsiUnit") ? document.getElementById("bsiUnit").value : "Ambulance")
-    : document.getElementById("waUnit").value;
+    : (isSab ? (document.getElementById("sabUnit") ? document.getElementById("sabUnit").value : "PDAM Masjid") : document.getElementById("waUnit").value);
   var dompet = isBsi
     ? (document.getElementById("bsiDompet") ? document.getElementById("bsiDompet").value : "Rekening Kesehatan")
-    : document.getElementById("waDompet").value;
+    : (isSab ? (document.getElementById("sabDompet") ? document.getElementById("sabDompet").value : "Kas Tunai PDAM") : document.getElementById("waDompet").value);
   var mutasiTarget = document.getElementById("bsiMutasiTarget") ? document.getElementById("bsiMutasiTarget").value : "Rekening Yayasan";
-  var autoMutasi = !isBsi && document.getElementById("waAutoMutasi").checked;
+  var autoMutasi = !isBsi && !isSab && document.getElementById("waAutoMutasi").checked;
 
   var items = state.waParsedRows.map(function(r) {
     var src = r.dompet_sumber || (r.jenis === "Pengeluaran" || r.jenis === "Mutasi" ? dompet : "");
@@ -1764,7 +1832,12 @@ async function submitWaBatch() {
       keterangan: r.keterangan,
       penerima: r.penerima || ""
     };
-  });
+  }).filter(function(it) { return it.nominal > 0; });
+
+  if (!items.length) {
+    showToast("Nominal tiap baris harus lebih dari 0.");
+    return;
+  }
 
   if (autoMutasi && dompet !== "Rekening Yayasan") {
     var totIn = 0;
@@ -1795,8 +1868,23 @@ async function submitWaBatch() {
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
 
   try {
-    var res = await apiCall("addBatchTransaksi", { items: items });
-    showToast("Berhasil menyimpan " + res.count + " transaksi (" + res.status + ").");
+    var savedCount = 0;
+    var lastStatus = "";
+    if (isSab && state.sabFotoBase64) {
+      var firstPayload = Object.assign({}, items[0], { bukti_base64: state.sabFotoBase64 });
+      var resFirst = await apiCall("addTransaksi", { payload: firstPayload });
+      savedCount += 1;
+      lastStatus = resFirst.status || "";
+      if (items.length > 1) {
+        var resRest = await apiCall("addBatchTransaksi", { items: items.slice(1) });
+        savedCount += Number(resRest.count || 0);
+        lastStatus = resRest.status || lastStatus;
+      }
+      showToast("Berhasil menyimpan " + savedCount + " transaksi + foto buku kas (" + lastStatus + ").");
+    } else {
+      var res = await apiCall("addBatchTransaksi", { items: items });
+      showToast("Berhasil menyimpan " + res.count + " transaksi (" + res.status + ").");
+    }
     clearWaImport();
     await loadDashboard();
   } catch (err) {
@@ -3701,15 +3789,216 @@ function setImportMode(mode) {
   state.importMode = mode;
   var optWa = document.getElementById("impOptWa");
   var optBsi = document.getElementById("impOptBsi");
+  var optSab = document.getElementById("impOptSab");
   var panelWa = document.getElementById("waImportPanel");
   var panelBsi = document.getElementById("bsiImportPanel");
+  var panelSab = document.getElementById("sabImportPanel");
   if (optWa) optWa.className = "jenis-opt" + (mode === "wa" ? " active-masuk" : "");
   if (optBsi) optBsi.className = "jenis-opt" + (mode === "bsi" ? " active-mutasi" : "");
+  if (optSab) optSab.className = "jenis-opt" + (mode === "sab" ? " active-keluar" : "");
   if (panelWa) panelWa.classList.toggle("hidden", mode !== "wa");
   if (panelBsi) panelBsi.classList.toggle("hidden", mode !== "bsi");
+  if (panelSab) panelSab.classList.toggle("hidden", mode !== "sab");
   state.waParsedRows = [];
   var prevCard = document.getElementById("waPreviewCard");
   if (prevCard) prevCard.classList.add("hidden");
+}
+
+function clearSabFoto() {
+  state.sabFotoBase64 = "";
+  var el = document.getElementById("sabFotoFile");
+  var wrap = document.getElementById("sabFotoPreviewWrap");
+  if (el) el.value = "";
+  if (wrap) wrap.classList.add("hidden");
+}
+
+function previewSabFoto(input) {
+  var file = input.files && input.files[0];
+  if (!file) {
+    clearSabFoto();
+    return;
+  }
+  compressImageFile(file, function(dataUrl) {
+    state.sabFotoBase64 = dataUrl;
+    var img = document.getElementById("sabFotoPreviewImg");
+    var wrap = document.getElementById("sabFotoPreviewWrap");
+    if (img) img.src = dataUrl;
+    if (wrap) wrap.classList.remove("hidden");
+  });
+}
+
+function appendSabTemplate(line) {
+  var ta = document.getElementById("sabImportText");
+  if (!ta) return;
+  var cur = ta.value.replace(/\s+$/, "");
+  ta.value = cur ? (cur + "\n" + line) : line;
+  ta.focus();
+}
+
+function getSabDefaultDate(ym) {
+  var m = String(ym || currentMonthISO()).match(/^(\d{4})-(\d{2})$/);
+  if (!m) return todayISO();
+  var yr = Number(m[1]);
+  var mo = Number(m[2]);
+  var lastDay = new Date(yr, mo, 0).getDate();
+  return m[1] + "-" + m[2] + "-" + String(lastDay).padStart(2, "0");
+}
+
+function addBlankSabRow() {
+  var sabYm = (document.getElementById("sabMonth") && document.getElementById("sabMonth").value) || currentMonthISO();
+  var sabUnit = (document.getElementById("sabUnit") && document.getElementById("sabUnit").value) || "PDAM Masjid";
+  var sabDompet = (document.getElementById("sabDompet") && document.getElementById("sabDompet").value) || "Kas Tunai PDAM";
+  if (state.importMode !== "sab") state.importMode = "sab";
+  state.waParsedRows.push({
+    tanggal: getSabDefaultDate(sabYm),
+    jenis: "Pengeluaran",
+    unit: sabUnit,
+    kategori: "Listrik",
+    dompet_sumber: sabDompet,
+    dompet_tujuan: "",
+    nominal: 0,
+    penerima: "",
+    keterangan: ""
+  });
+  document.getElementById("waPreviewCard").classList.remove("hidden");
+  renderWaPreview();
+}
+
+function parseSabLineAmount(line) {
+  var s = String(line || "").trim();
+  // Cari nominal di akhir baris (format: +1056rb, -205rb, -1.2jt, -1.738.000, 205000)
+  var m = s.match(/([+-])?\s*(?:rp\.?\s*)?(\d[\d.,]*)\s*(rb|ribu|k|jt|juta)?\s*$/i);
+  if (!m) return null;
+  var sign = m[1] || "";
+  var rawNum = m[2];
+  var unit = (m[3] || "").toLowerCase();
+  var val = 0;
+
+  if (unit === "rb" || unit === "ribu" || unit === "k") {
+    var numRb = /^\d+[.,]\d{1,2}$/.test(rawNum)
+      ? Number(rawNum.replace(",", "."))
+      : Number(rawNum.replace(/\./g, "").replace(",", "."));
+    val = numRb * 1000;
+  } else if (unit === "jt" || unit === "juta") {
+    var numJt = /^\d+[.,]\d{1,2}$/.test(rawNum)
+      ? Number(rawNum.replace(",", "."))
+      : Number(rawNum.replace(/\./g, "").replace(",", "."));
+    val = numJt * 1000000;
+  } else {
+    val = Number(rawNum.replace(/\./g, "").replace(",", "."));
+  }
+  if (!val || isNaN(val) || val <= 0) return null;
+
+  var desc = s.slice(0, m.index).trim();
+  return { nominal: Math.round(val), sign: sign, rest: desc };
+}
+
+function resolveSabTargetWallet(desc) {
+  var d = String(desc || "").toLowerCase();
+  var wallets = (state.allDompetNames && state.allDompetNames.length)
+    ? state.allDompetNames
+    : (state.dompet || []).map(function(w) { return w.nama_dompet; });
+  var findW = function(kw) {
+    return wallets.find(function(w) { return w.toLowerCase().indexOf(kw) !== -1; });
+  };
+  if (d.indexOf("ambulance") !== -1) return findW("ambulance") || "Kas Tunai Ambulance";
+  if (d.indexOf("paud") !== -1) return findW("paud") || "Kas Tunai PAUD";
+  if (d.indexOf("tpq") !== -1) return findW("tpq") || "Kas Tunai TPQ";
+  if (d.indexOf("depot") !== -1) return findW("depot") || "Kas Tunai Depot";
+  if (d.indexOf("kesehatan") !== -1) return findW("kesehatan") || "Rekening Kesehatan";
+  return findW("yayasan") || "Rekening Yayasan";
+}
+
+function guessSabCategory(jenis, desc) {
+  if (jenis === "Mutasi") return "Transfer Antar Rekening";
+  if (jenis === "Pemasukan") return "Setoran PDAM Masjid";
+  var d = String(desc || "").toLowerCase();
+  if (/pulsa|token|listrik|pln/.test(d)) return "Listrik";
+  if (/pralon|pipa|peralatan|borongan|kran|lem|meteran|servis|pasang/.test(d)) return "Perlengkapan & Bahan";
+  if (/petugas|honor|gaji|upah|insentif/.test(d)) return "Honor & SDM";
+  if (/kajian|dakwah/.test(d)) return "Kajian & Dakwah";
+  if (/ambulance|pendidikan|santunan/.test(d)) return "Lainnya";
+  return guessExpenseCategory(desc);
+}
+
+function parseSabText() {
+  var rawText = document.getElementById("sabImportText") ? document.getElementById("sabImportText").value : "";
+  if (!rawText.trim()) {
+    showToast("Ketik catatan buku kas SAB terlebih dahulu atau klik 'Tambah Baris di Tabel'.");
+    return;
+  }
+
+  var sabYm = (document.getElementById("sabMonth") && document.getElementById("sabMonth").value) || currentMonthISO();
+  var sabUnit = (document.getElementById("sabUnit") && document.getElementById("sabUnit").value) || "PDAM Masjid";
+  var sabDompet = (document.getElementById("sabDompet") && document.getElementById("sabDompet").value) || "Kas Tunai PDAM";
+  var defaultDate = getSabDefaultDate(sabYm);
+
+  var parsed = [];
+  rawText.split(/\r?\n/).forEach(function(line) {
+    var s = line.trim();
+    if (!s) return;
+
+    var amtInfo = parseSabLineAmount(s);
+    if (!amtInfo) return;
+
+    var desc = amtInfo.rest;
+    var isoDate = defaultDate;
+
+    // Cek tanggal DD-MM-YYYY / DD/MM/YY atau hanya hari DD di awal baris
+    var fullDt = desc.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\s+(.+)$/);
+    if (fullDt) {
+      var dd = String(fullDt[1]).padStart(2, "0");
+      var mm = String(fullDt[2]).padStart(2, "0");
+      var yy = fullDt[3].length === 2 ? ("20" + fullDt[3]) : fullDt[3];
+      isoDate = yy + "-" + mm + "-" + dd;
+      desc = fullDt[4].trim();
+    } else {
+      var dayOnly = desc.match(/^(\d{1,2})\s+(.+)$/);
+      if (dayOnly && Number(dayOnly[1]) >= 1 && Number(dayOnly[1]) <= 31) {
+        isoDate = sabYm + "-" + String(dayOnly[1]).padStart(2, "0");
+        desc = dayOnly[2].trim();
+      }
+    }
+
+    var isMutasi = /^mutasi\b/i.test(desc);
+    var jenis = "Pengeluaran";
+    var domSumber = sabDompet;
+    var domTujuan = "";
+
+    if (isMutasi) {
+      jenis = "Mutasi";
+      domTujuan = resolveSabTargetWallet(desc);
+      desc = desc.replace(/^mutasi\s+(?:[a-z]+\s+)?/i, "").trim() || ("Mutasi SAB ke " + domTujuan);
+    } else if (amtInfo.sign === "+" || (!amtInfo.sign && /\b(tarikan|masuk|pemasukan|iuran|setoran|infaq)\b/i.test(desc))) {
+      jenis = "Pemasukan";
+      domSumber = "";
+      domTujuan = sabDompet;
+    }
+
+    parsed.push({
+      tanggal: isoDate,
+      jenis: jenis,
+      unit: sabUnit,
+      kategori: guessSabCategory(jenis, desc),
+      dompet_sumber: domSumber,
+      dompet_tujuan: domTujuan,
+      nominal: amtInfo.nominal,
+      penerima: "",
+      keterangan: desc
+    });
+  });
+
+  state.importMode = "sab";
+  state.waParsedRows = parsed;
+  if (!parsed.length) {
+    document.getElementById("waPreviewCard").classList.add("hidden");
+    showToast("Tidak ada baris valid terbaca. Akhiri setiap baris dengan nominal (contoh: -205rb atau +1056rb).");
+    return;
+  }
+
+  document.getElementById("waPreviewCard").classList.remove("hidden");
+  renderWaPreview();
+  showToast("Berhasil membaca " + parsed.length + " baris Buku Kas SAB.");
 }
 
 function loadPdfJsLib() {
