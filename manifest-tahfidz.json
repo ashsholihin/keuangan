@@ -1,0 +1,14 @@
+{
+  "id": "./tahfidz.html",
+  "name": "Kas Rumah Tahfidz",
+  "short_name": "Rumah Tahfidz",
+  "start_url": "./tahfidz.html",
+  "scope": "./tahfidz.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#7c3aed",
+  "icons": [
+    { "src": "icons/tahfidz-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/tahfidz-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

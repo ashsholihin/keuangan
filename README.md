@@ -1,6 +1,6 @@
 # Sistem Keuangan Terpadu Yayasan (GitHub Pages + Google Sheets)
 
-Aplikasi pencatatan & rekap keuangan yayasan untuk **Bendahara Umum** dan **PJ Unit** (`PAUD`, `TPQ`, `Depot Air`, `PDAM Masjid`, `Ambulance`) yang terhubung langsung ke **1 file Google Sheets Induk** melalui **Google Apps Script**.
+Aplikasi pencatatan & rekap keuangan yayasan untuk **Bendahara Umum** dan **PJ Unit** (`PAUD`, `TPQ`, `Rumah Tahfidz`, `Depot Air`, `PDAM Masjid`, `Ambulance`) yang terhubung langsung ke **1 file Google Sheets Induk** melalui **Google Apps Script**.
 
 ## Isi Folder
 - `index.html`, `style.css`, `app.js`, `config.js`, `manifest.json` — Aplikasi Web (di-hosting di GitHub Pages).
@@ -38,7 +38,7 @@ Aplikasi pencatatan & rekap keuangan yayasan untuk **Bendahara Umum** dan **PJ U
 ## Akun Bawaan & Keamanan
 Setelah sheet dibuat otomatis, di tab `Users` terdapat akun bawaan (semua ber-PIN `123456`):
 - `bendahara` (Bendahara Umum — akses semua unit, verifikasi transaksi, data beasiswa/fakir miskin, atur saldo awal & akun)
-- `paud`, `tpq`, `depot`, `pdam`, `ambulance` (PJ masing-masing unit)
+- `paud`, `tpq`, `tahfidz`, `depot`, `pdam`, `ambulance` (PJ masing-masing unit)
 
 **Penting:** Segera ubah PIN di tab `Users` pada Google Sheets Anda sebelum dibagikan ke para PJ!
 

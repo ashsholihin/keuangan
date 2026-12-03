@@ -313,6 +313,15 @@ function applyAppModeBranding() {
     if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab Ambulance";
     if (appTitle) appTitle.textContent = "Ambulance Ash Shalihin";
     if (userInput) userInput.placeholder = "Masukkan username";
+  } else if (mode === "tahfidz") {
+    if (badge) {
+      badge.className = "brand-badge badge-purple";
+      badge.innerHTML = '<i class="fa-solid fa-book-quran"></i> Rumah Tahfidz Ash Shalihin';
+    }
+    if (title) title.textContent = "Kas Rumah Tahfidz";
+    if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab Rumah Tahfidz";
+    if (appTitle) appTitle.textContent = "Kas Rumah Tahfidz";
+    if (userInput) userInput.placeholder = "Masukkan username";
   } else if (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN && appTitle) {
     appTitle.textContent = window.YAYASAN_CONFIG.NAMA_YAYASAN;
   }
@@ -328,6 +337,9 @@ function validateUserForAppMode(user) {
   }
   if (mode === "ambulance" && user.unit !== "Ambulance") {
     return "Aplikasi ini khusus akun PJ Ambulance.";
+  }
+  if (mode === "tahfidz" && user.unit !== "Rumah Tahfidz") {
+    return "Aplikasi ini khusus akun PJ Rumah Tahfidz.";
   }
   return "";
 }
@@ -4245,7 +4257,7 @@ async function readSabFotoAuto() {
       var domSumber = isMasuk ? "" : sabDompet;
       var domTujuan = isMasuk ? sabDompet : "";
 
-      if (!isMasuk && /\b(ambulance|pendidikan|paud|tpq|depot)\b/i.test(desc)) {
+      if (!isMasuk && /\b(ambulance|pendidikan|paud|tpq|tahfidz|depot)\b/i.test(desc)) {
         // Deteksi kemungkinan setoran/alokasi internal unit Yayasan (bisa diganti di dropdown preview jika tunai langsung)
         jenis = "Mutasi";
         domTujuan = resolveSabTargetWallet(desc);
@@ -4399,6 +4411,7 @@ function resolveSabTargetWallet(desc) {
   if (d.indexOf("ambulance") !== -1) return findW("ambulance") || "Kas Tunai Ambulance";
   if (d.indexOf("paud") !== -1) return findW("paud") || "Kas Tunai PAUD";
   if (d.indexOf("tpq") !== -1) return findW("tpq") || "Kas Tunai TPQ";
+  if (d.indexOf("tahfidz") !== -1) return findW("tahfidz") || "Kas Tunai Rumah Tahfidz";
   if (d.indexOf("depot") !== -1) return findW("depot") || "Kas Tunai Depot";
   if (d.indexOf("kesehatan") !== -1) return findW("kesehatan") || "Rekening Kesehatan";
   return findW("yayasan") || "Rekening Yayasan";

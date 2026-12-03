@@ -26,6 +26,7 @@ var DEFAULT_UNITS = [
   "Depot Air",
   "PAUD",
   "TPQ",
+  "Rumah Tahfidz",
   "Ambulance",
   "Fakir Miskin",
   "Beasiswa Mahasiswa"
@@ -70,6 +71,7 @@ function setupSpreadsheet() {
     sUsers.appendRow(["USR-04", "PJ Depot Air", "depot", "123456", "pj", "Depot Air", "YA"]);
     sUsers.appendRow(["USR-05", "PJ PDAM Masjid", "pdam", "123456", "pj", "PDAM Masjid", "YA"]);
     sUsers.appendRow(["USR-06", "PJ Ambulance", "ambulance", "123456", "pj", "Ambulance", "YA"]);
+    sUsers.appendRow(["USR-07", "PJ Rumah Tahfidz", "tahfidz", "123456", "pj", "Rumah Tahfidz", "YA"]);
     formatHeader(sUsers, 7);
   }
 
@@ -85,6 +87,7 @@ function setupSpreadsheet() {
     sDompet.appendRow(["DOM-05", "Kas Tunai Depot", "Depot Air", 0]);
     sDompet.appendRow(["DOM-06", "Kas Tunai PDAM", "PDAM Masjid", 0]);
     sDompet.appendRow(["DOM-07", "Kas Tunai Ambulance", "Ambulance", 0]);
+    sDompet.appendRow(["DOM-08", "Kas Tunai Rumah Tahfidz", "Rumah Tahfidz", 0]);
     formatHeader(sDompet, 4);
   }
 
@@ -314,6 +317,35 @@ function formatHeaderRow(sheet, row, colCount) {
   range.setFontWeight("bold");
 }
 
+function ensureRumahTahfidzSetup(ss) {
+  var sDom = ss.getSheetByName(SHEET_DOMPET);
+  if (sDom) {
+    var domList = sheetToObjects(SHEET_DOMPET);
+    var hasDom = domList.some(function(d) {
+      return String(d.unit_terkait || "").trim() === "Rumah Tahfidz" ||
+        String(d.nama_dompet || "").trim().toLowerCase() === "kas tunai rumah tahfidz";
+    });
+    if (!hasDom) {
+      sDom.appendRow(["DOM-08", "Kas Tunai Rumah Tahfidz", "Rumah Tahfidz", 0]);
+    }
+  }
+
+  var sUsers = ss.getSheetByName(SHEET_USERS);
+  if (sUsers) {
+    var userList = sheetToObjects(SHEET_USERS);
+    var hasUser = userList.some(function(u) {
+      return String(u.unit || "").trim() === "Rumah Tahfidz" ||
+        String(u.username || "").trim().toLowerCase() === "tahfidz";
+    });
+    if (!hasUser) {
+      sUsers.appendRow(["USR-07", "PJ Rumah Tahfidz", "tahfidz", "123456", "pj", "Rumah Tahfidz", "YA"]);
+    }
+  }
+
+  ensureUnitSheet(ss, "Rumah Tahfidz");
+  rebuildRekapSheet(ss);
+}
+
 function ensureReady() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss.getSheetByName(SHEET_USERS) || !ss.getSheetByName(SHEET_TRANSAKSI)) {
@@ -321,6 +353,7 @@ function ensureReady() {
   } else {
     if (!ss.getSheetByName(SHEET_AMBULANCE)) ensureAmbulanceSheet(ss);
     if (!ss.getSheetByName(SHEET_KM_AMBULANCE)) ensureKmAmbulanceSheet(ss);
+    if (!ss.getSheetByName("Rumah Tahfidz")) ensureRumahTahfidzSetup(ss);
   }
 }
 

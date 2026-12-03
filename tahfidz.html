@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#7c3aed">
+  <title>Kas Rumah Tahfidz</title>
+  <link rel="manifest" href="manifest-tahfidz.json">
+  <link rel="apple-touch-icon" href="icons/tahfidz-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css?v=20261204a">
+</head>
+<body>
+
+  <!-- LAYAR LOADING AWAL -->
+  <div id="loadingScreen" class="auth-screen">
+    <div class="loading-box">
+      <div class="loading-spinner-wrap" aria-hidden="true">
+        <div class="loading-spinner"></div>
+        <div class="loading-spinner-inner"></div>
+      </div>
+      <div class="loading-text">Memuat Data</div>
+      <div class="loading-subtext">Menghubungkan ke server...</div>
+      <div class="loading-bar" aria-hidden="true"><span></span></div>
+    </div>
+  </div>
+
+  <!-- LAYAR LOGIN -->
+  <div id="authScreen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="brand-badge" id="loginBadge">
+        <i class="fa-solid fa-mosque"></i> Keuangan Terpadu Yayasan
+      </div>
+      <h1 id="loginTitle">Masuk Aplikasi Kas</h1>
+      <p class="auth-subtitle" id="loginSubtitle">Untuk Bendahara Umum &amp; PJ Unit (PAUD, TPQ, Rumah Tahfidz, Depot, PDAM, Ambulance)</p>
+
+      <div id="configWarning" class="alert alert-warn hidden">
+        <strong>URL Apps Script belum diisi!</strong><br>
+        Isi URL Web App di file <code>config.js</code> atau masukkan sementara di bawah untuk uji coba:
+        <div style="margin-top:8px; display:flex; gap:6px;">
+          <input type="url" id="tempGasUrl" placeholder="https://script.google.com/macros/s/.../exec">
+          <button type="button" class="btn btn-dark btn-sm" onclick="saveTempUrl()">Simpan</button>
+        </div>
+      </div>
+
+      <div id="loginAlert" class="alert alert-err hidden"></div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginUsername">Username</label>
+          <input type="text" id="loginUsername" placeholder="Masukkan username" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="loginPin">PIN / Password</label>
+          <input type="password" id="loginPin" placeholder="Masukkan PIN / Password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="btnLogin">
+          <i class="fa-solid fa-right-to-bracket"></i> Masuk
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        <p class="auth-help">Lupa akses? Hubungi Bendahara Umum.</p>
+        <button type="button" id="btnInstallPwa" class="install-link hidden" onclick="installPwaApp()">
+          <i class="fa-solid fa-mobile-screen-button"></i> Install Aplikasi
+        </button>
+        <div id="installGuideBox" class="install-guide-box hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appScreen" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-title">
+          <i class="fa-solid fa-wallet"></i>
+          <span id="appTitle">Keuangan Yayasan</span>
+        </div>
+        <div class="topbar-actions">
+          <span class="user-pill" id="userBadge">-</span>
+          <button type="button" id="btnRefreshTop" class="btn btn-outline btn-icon" onclick="refreshData()" title="Muat ulang data" aria-label="Refresh">
+            <i id="refreshTopIcon" class="fa-solid fa-rotate"></i>
+          </button>
+          <button type="button" class="btn btn-danger btn-icon" onclick="logout()" title="Keluar" aria-label="Keluar">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+      <div id="topSyncBar" class="top-sync-bar hidden"></div>
+    </header>
+
+    <div id="syncPill" class="sync-pill hidden" role="status" aria-live="polite">
+      <span class="sync-pill-ring" aria-hidden="true"></span>
+      <span id="syncPillText">Menyinkronkan data...</span>
+    </div>
+
+    <main class="container">
+      <!-- NAVIGASI TAB -->
+      <div class="nav-tabs">
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotJual" onclick="switchTab('tabDepotJual', this)">
+          <i class="fa-solid fa-cash-register"></i> Jualan
+        </button>
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotKeluar" onclick="switchTab('tabDepotKeluar', this)">
+          <i class="fa-solid fa-receipt"></i> Keluar
+        </button>
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotWa" onclick="switchTab('tabDepotWa', this)">
+          <i class="fa-brands fa-whatsapp"></i> WA
+        </button>
+        <button class="tab-btn ambulance-only hidden" data-tab="tabAmbGiat" onclick="switchTab('tabAmbGiat', this)">
+          <i class="fa-solid fa-truck-medical"></i> Giat
+        </button>
+        <button class="tab-btn ambulance-only hidden" data-tab="tabAmbKeluar" onclick="switchTab('tabAmbKeluar', this)">
+          <i class="fa-solid fa-wallet"></i> Kas
+        </button>
+        <button class="tab-btn active" data-tab="tabRingkasan" onclick="switchTab('tabRingkasan', this)">
+          <i class="fa-solid fa-chart-pie"></i> Ringkasan
+        </button>
+        <button class="tab-btn standard-unit-only" data-tab="tabInput" onclick="switchTab('tabInput', this)">
+          <i class="fa-solid fa-plus-circle"></i> Catat
+        </button>
+        <button class="tab-btn standard-unit-only" data-tab="tabImportWa" onclick="switchTab('tabImportWa', this)">
+          <i class="fa-solid fa-file-import"></i> Import
+        </button>
+        <button class="tab-btn" data-tab="tabRiwayat" onclick="switchTab('tabRiwayat', this)">
+          <i class="fa-solid fa-file-invoice"></i> Laporan
+          <span id="pendingCountBadge" class="badge badge-pending hidden">0</span>
+        </button>
+        <button class="tab-btn depot-only hidden" data-tab="tabDepotSetor" onclick="switchTab('tabDepotSetor', this)">
+          <i class="fa-solid fa-building-columns"></i> Setor
+        </button>
+        <button class="tab-btn bendahara-only hidden" data-tab="tabPenerima" onclick="switchTab('tabPenerima', this)">
+          <i class="fa-solid fa-hand-holding-heart"></i> Bantuan
+        </button>
+        <button class="tab-btn bendahara-only hidden" data-tab="tabPengaturan" onclick="switchTab('tabPengaturan', this)">
+          <i class="fa-solid fa-sliders"></i> Pengaturan
+        </button>
+      </div>
+
+      <div class="depot-mini-stats hidden" id="depotSummaryCards"></div>
+      <div class="amb-mini-stats hidden" id="ambSummaryCards"></div>
+
+      <!-- TAB DEPOT 1: JUALAN (KASIR) -->
+      <section id="tabDepotJual" class="tab-panel hidden">
+        <div class="card" style="padding:12px;">
+          <div class="pos-grid" id="depotProductGrid"></div>
+
+          <div class="pos-cart">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+              <strong style="font-size:13px;"><i class="fa-solid fa-basket-shopping"></i> Keranjang</strong>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleDepotExtra()">+ Tip / Transfer</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearDepotCart()">Reset</button>
+              </div>
+            </div>
+            <div id="depotCartList" style="font-size:13px; color:var(--muted);">
+              Ketuk produk air di atas untuk mencatat.
+            </div>
+
+            <div id="depotExtraWrap" class="hidden" style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--border);">
+              <div class="form-grid" style="gap:8px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="depotTip">Tip / Uang Lebih (Rp)</label>
+                  <input type="number" id="depotTip" inputmode="numeric" min="0" value="0" oninput="renderDepotCart()">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="depotPayMethod">Masuk ke</label>
+                  <select id="depotPayMethod">
+                    <option value="Kas Tunai Depot">Tunai (Kas Depot)</option>
+                    <option value="Rekening Yayasan">Transfer (Rekening)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="depotBuyer">Nama Pembeli (Opsional)</label>
+                  <input type="text" id="depotBuyer" placeholder="misal: Agen Pak Budi">
+                </div>
+              </div>
+            </div>
+
+            <div class="pos-checkout-bar">
+              <div>
+                <div style="font-size:11px; color:var(--muted);">Total Bayar</div>
+                <strong id="depotTotalText" class="text-green" style="font-size:18px;">Rp 0</strong>
+              </div>
+              <button type="button" class="btn btn-primary" id="btnDepotSaveSale" onclick="submitDepotSale()">
+                <i class="fa-solid fa-check-circle"></i> Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB DEPOT 2: KELUAR -->
+      <section id="tabDepotKeluar" class="tab-panel hidden">
+        <div class="card" style="padding:12px;">
+          <div class="pos-chip-row" id="depotExpenseChips" style="margin-bottom:10px;">
+            <button type="button" class="pos-chip active" onclick="pickDepotExpenseCat(this, 'BBM & Transport', 'Beli bensin pickup', false)">Bensin Pickup</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perawatan Kendaraan', 'Servis / ganti oli pickup', false)">Perawatan Mobil</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan & Bahan', 'Beli segel / tutup galon', false)">Segel &amp; Tutup</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Listrik', 'Beli token listrik', false)">Token Listrik</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Air / PDAM', 'Bayar Air PAM', false)">Air PAM</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Perlengkapan & Bahan', 'Uji lab air baku', false)">Uji Lab</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kajian & Dakwah', 'Kajian malem Senin', false)">Kajian</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Kebersihan & Gedung', 'Beli perlengkapan kebersihan', false)">Kebersihan</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Konsumsi & Kegiatan', 'Konsumsi / snack operasional', false)">Konsumsi</button>
+            <button type="button" class="pos-chip" onclick="pickDepotExpenseCat(this, 'Lainnya', '', true)">Lainnya</button>
+          </div>
+
+          <form id="depotExpenseForm" onsubmit="submitDepotExpense(event)">
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="depotExpTanggal">Tanggal</label>
+              <input type="date" id="depotExpTanggal" required>
+            </div>
+
+            <input type="hidden" id="depotExpSumber" value="Kas Tunai Depot">
+            <input type="hidden" id="depotExpKategori" value="BBM & Transport">
+
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="depotExpNominal">Nominal (Rp)</label>
+              <input type="number" id="depotExpNominal" inputmode="numeric" min="1" required placeholder="contoh: 200000" oninput="checkDepotExpenseBalance()">
+              <div id="depotExpSaldoWarn" class="hidden" style="font-size:11.5px; color:var(--amber); margin-top:4px;"></div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="depotExpKet">Keterangan</label>
+              <input type="text" id="depotExpKet" required placeholder="contoh: Beli bensin pickup">
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="depotExpBukti">Foto Nota (Opsional)</label>
+              <input type="file" id="depotExpBukti" accept="image/*" onchange="previewDepotBukti(this)">
+              <div id="depotExpPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
+                <img id="depotExpPreviewImg" alt="Preview nota" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearDepotBukti()">Hapus Foto</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="btnDepotSaveExp">
+              <i class="fa-solid fa-save"></i> Simpan Pengeluaran
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB DEPOT 3: SETOR KE BENDAHARA -->
+      <section id="tabDepotSetor" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-building-columns"></i> Setor Kas Tunai ke Rekening Yayasan</h2>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+            Gunakan menu ini saat menyetorkan/mentransfer uang kas laci Depot ke Bendahara Umum.
+          </p>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="depotSetorNominal">Nominal Setor (Rp)</label>
+              <input type="number" id="depotSetorNominal" inputmode="numeric" min="1">
+            </div>
+            <div class="form-group">
+              <label for="depotSetorKet">Catatan Setoran</label>
+              <input type="text" id="depotSetorKet" value="Setoran kas tunai Ash Shalihin Water ke Bendahara">
+            </div>
+          </div>
+          <button type="button" class="btn btn-dark btn-mobile-full" id="btnDepotSetor" onclick="submitDepotSetoran()">
+            <i class="fa-solid fa-paper-plane"></i> Catat Setoran ke Rekening Yayasan
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB DEPOT 4: LAPORAN WA -->
+      <section id="tabDepotWa" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-brands fa-whatsapp text-green"></i> Salin Laporan WhatsApp</h2>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+            Otomatis merangkum transaksi Depot menjadi format <em>Daily Report</em>, <em>Weekly Report</em>, atau <em>Monthly Report Ash Shalihin Water</em> siap kirim ke grup WA.
+          </p>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="depotWaExtraNote">Catatan Tambahan Harian / Mingguan (Opsional)</label>
+            <textarea id="depotWaExtraNote" rows="2" placeholder="misal: Stok galon aman / titipan agen / kondisi mesin (1 baris = 1 poin catatan)"></textarea>
+          </div>
+
+          <div class="filter-bar" style="margin-bottom:10px;">
+            <input type="date" id="depotWaDate">
+            <button type="button" class="btn btn-primary" onclick="generateDepotDailyWaText()">
+              <i class="fa-solid fa-calendar-day"></i> Salin Daily Report
+            </button>
+          </div>
+          <div style="margin-bottom:10px;">
+            <div class="form-row-2" style="margin-bottom:6px;">
+              <div>
+                <label for="depotWaWeekStart" style="font-size:11.5px; font-weight:600; color:var(--muted);">Mingguan Dari</label>
+                <input type="date" id="depotWaWeekStart">
+              </div>
+              <div>
+                <label for="depotWaWeekEnd" style="font-size:11.5px; font-weight:600; color:var(--muted);">Sampai</label>
+                <input type="date" id="depotWaWeekEnd">
+              </div>
+            </div>
+            <button type="button" class="btn btn-blue btn-block" onclick="generateDepotWeeklyWaText()">
+              <i class="fa-solid fa-calendar-week"></i> Salin Weekly Report
+            </button>
+          </div>
+          <div class="filter-bar" style="margin-bottom:10px;">
+            <select id="depotWaMonth"></select>
+            <button type="button" class="btn btn-dark" onclick="generateDepotWaText()">
+              <i class="fa-solid fa-file-lines"></i> Salin Monthly Report
+            </button>
+          </div>
+          <textarea id="depotWaOutput" rows="10" class="hidden"></textarea>
+        </div>
+      </section>
+
+      <!-- TAB AMBULANCE 1: LOG GIAT / PERJALANAN -->
+      <section id="tabAmbGiat" class="tab-panel hidden">
+        <div class="card" style="padding:12px;">
+          <div style="margin-bottom:10px;">
+            <strong style="font-size:14px;"><i class="fa-solid fa-truck-medical text-red"></i> Catat Giat Ambulance</strong>
+          </div>
+
+          <form id="ambGiatForm" onsubmit="submitAmbGiat(event)">
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambGiatTanggal">Tanggal</label>
+                <input type="date" id="ambGiatTanggal" required>
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambJenisGiat">Jenis Giat</label>
+                <select id="ambJenisGiat" onchange="onAmbJenisChange(this.value)">
+                  <option value="Antar Pasien">Antar Pasien</option>
+                  <option value="Emergency">Emergency</option>
+                  <option value="Rujuk">Rujuk</option>
+                  <option value="Jemput Pasien">Jemput Pasien</option>
+                  <option value="Mobilisasi">Mobilisasi</option>
+                  <option value="Giat Sosial / Dakwah">Giat Sosial / Dakwah</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambAsal">Asal / Kec</label>
+                <input type="text" id="ambAsal" value="Kec. Eromoko" placeholder="misal: Kec. Eromoko">
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambTujuan">Tujuan / RS</label>
+                <input type="text" id="ambTujuan" required placeholder="misal: RSUD Wonogiri">
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambPasien">Nama Pasien (Opsional)</label>
+                <input type="text" id="ambPasien" placeholder="misal: Ibu Tikem">
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambAlamat">Alamat / Dusun (Opsional)</label>
+                <input type="text" id="ambAlamat" placeholder="misal: Kragilan">
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="ambKet">Keterangan (Opsional)</label>
+              <input type="text" id="ambKet" placeholder="contoh: kontrol / terapi / pasca opname">
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="ambGiatFoto">Foto (Opsional)</label>
+              <input type="file" id="ambGiatFoto" accept="image/*" onchange="previewAmbGiatFoto(this)">
+              <div id="ambGiatFotoPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
+                <img id="ambGiatFotoPreviewImg" alt="Preview foto giat" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearAmbGiatFoto()">Hapus Foto</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="btnAmbSaveGiat">
+              <i class="fa-solid fa-save"></i> Simpan Giat
+            </button>
+          </form>
+        </div>
+
+        <div class="card" style="padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <strong style="font-size:14px;"><i class="fa-solid fa-list-check"></i> Riwayat Giat (<span id="ambMonthCount">0</span>)</strong>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <select id="ambFilterMonth" onchange="renderAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;"></select>
+              <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('ambFilterMonth', 'ambWaOutput')">
+                <i class="fa-brands fa-whatsapp"></i> Salin WA
+              </button>
+            </div>
+          </div>
+
+          <div id="ambGiatSummaryPills" class="amb-pill-wrap hidden" style="margin-bottom:8px;"></div>
+
+          <div class="amb-km-strip" id="ambKmStrip">
+            <div>
+              <i class="fa-solid fa-gauge-high text-blue"></i>
+              <span style="font-size:12.5px; color:var(--muted);">KM Bulan Ini:</span>
+              <strong id="ambKmDisplay" style="font-size:13px;">Belum dicatat</strong>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleAmbKmForm()">
+              <i class="fa-solid fa-pen"></i> Catat KM
+            </button>
+          </div>
+
+          <form id="ambKmFormWrap" class="hidden" onsubmit="submitAmbKm(event)" style="margin-bottom:10px; padding:10px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;">
+            <div class="form-row-2" style="margin-bottom:8px;">
+              <div>
+                <label for="ambKmTotal" style="font-size:11.5px; font-weight:600; color:var(--muted);">KM Jarak Tempuh</label>
+                <input type="number" id="ambKmTotal" inputmode="numeric" min="0" required placeholder="misal: 1450">
+              </div>
+              <div>
+                <label for="ambKmCatatan" style="font-size:11.5px; font-weight:600; color:var(--muted);">Catatan (Opsional)</label>
+                <input type="text" id="ambKmCatatan" placeholder="misal: Ganti oli / servis">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-blue btn-sm btn-block" id="btnAmbSaveKm">
+              <i class="fa-solid fa-save"></i> Simpan KM
+            </button>
+          </form>
+
+          <textarea id="ambWaOutput" rows="8" class="hidden" style="margin-bottom:10px;"></textarea>
+          <div id="ambLogList"></div>
+        </div>
+      </section>
+
+      <!-- TAB AMBULANCE 2: KAS OPERASIONAL AMBULANCE -->
+      <section id="tabAmbKeluar" class="tab-panel hidden">
+        <div class="card" style="padding:12px;">
+          <div class="jenis-switch" style="grid-template-columns:1fr 1fr; margin-bottom:10px;">
+            <div class="jenis-opt active-keluar" id="ambOptKeluar" onclick="setAmbCashMode('Pengeluaran')">
+              <i class="fa-solid fa-arrow-up"></i> Keluar
+            </div>
+            <div class="jenis-opt" id="ambOptMasuk" onclick="setAmbCashMode('Pemasukan')">
+              <i class="fa-solid fa-arrow-down"></i> Masuk
+            </div>
+          </div>
+
+          <form id="ambCashForm" onsubmit="submitAmbCash(event)">
+            <input type="hidden" id="ambCashJenis" value="Pengeluaran">
+            <input type="hidden" id="ambCashDompet" value="Kas Tunai Ambulance">
+            <input type="hidden" id="ambCashKategori" value="BBM & Transport">
+
+            <div class="form-row-2">
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambCashTanggal">Tanggal</label>
+                <input type="date" id="ambCashTanggal" required>
+              </div>
+              <div class="form-group" style="margin-bottom:8px;">
+                <label for="ambCashCatSelect">Kategori</label>
+                <select id="ambCashCatSelect" onchange="onAmbCashCatChange(this)">
+                  <option value="BBM Ambulance">BBM Ambulance</option>
+                  <option value="Servis / Oli">Servis / Oli</option>
+                  <option value="Tol &amp; Parkir">Tol &amp; Parkir</option>
+                  <option value="Alat Medis">Alat Medis</option>
+                  <option value="Konsumsi">Konsumsi</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group hidden" id="ambCashPenerimaWrap" style="margin-bottom:8px;">
+              <label for="ambCashPenerima">Nama Donatur / Pasien (Opsional)</label>
+              <input type="text" id="ambCashPenerima" placeholder="misal: Hamba Allah / Kel. Bp Timo">
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="ambCashNominal">Nominal (Rp)</label>
+              <input type="number" id="ambCashNominal" inputmode="numeric" min="1" required placeholder="contoh: 150000">
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="ambCashKet">Keterangan</label>
+              <input type="text" id="ambCashKet" required placeholder="contoh: Beli bensin / solar ambulance">
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="ambCashBukti">Foto Nota (Opsional)</label>
+              <input type="file" id="ambCashBukti" accept="image/*" onchange="previewAmbBukti(this)">
+              <div id="ambCashPreviewWrap" class="hidden" style="margin-top:6px; display:flex; align-items:center; gap:10px;">
+                <img id="ambCashPreviewImg" alt="Preview nota" style="max-height:72px; border-radius:6px; border:1px solid var(--border);">
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearAmbBukti()">Hapus Foto</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnAmbSaveCash">
+              <i class="fa-solid fa-save"></i> Simpan Pengeluaran
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 1: RINGKASAN & SALDO -->
+      <section id="tabRingkasan" class="tab-panel">
+        <div class="card no-print" style="padding:12px 14px;">
+          <div class="card-header" style="margin-bottom:10px; padding-bottom:8px;">
+            <h2 class="card-title"><i class="fa-solid fa-calendar-days text-blue"></i> Periode Ringkasan</h2>
+            <button type="button" class="btn btn-dark btn-sm" onclick="printRingkasanA4()" title="Preview &amp; Cetak Ringkasan PDF A4">
+              <i class="fa-solid fa-print"></i> Cetak PDF
+            </button>
+          </div>
+          <div class="ringkasan-filter-bar">
+            <div>
+              <label for="filterYearRingkasan" style="font-size:11.5px; font-weight:600; color:var(--muted); display:block; margin-bottom:4px;">Tahun</label>
+              <select id="filterYearRingkasan" onchange="renderRingkasan()"></select>
+            </div>
+            <div>
+              <label for="filterMonthRingkasan" style="font-size:11.5px; font-weight:600; color:var(--muted); display:block; margin-bottom:4px;">Bulan</label>
+              <select id="filterMonthRingkasan" onchange="renderRingkasan()">
+                <option value="">Semua Bulan</option>
+                <option value="01">Januari</option>
+                <option value="02">Februari</option>
+                <option value="03">Maret</option>
+                <option value="04">April</option>
+                <option value="05">Mei</option>
+                <option value="06">Juni</option>
+                <option value="07">Juli</option>
+                <option value="08">Agustus</option>
+                <option value="09">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12">Desember</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="summaryCards"></div>
+
+        <div class="card" id="ringkasanWalletCard">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-wallet text-blue"></i> Saldo Rekening &amp; Kas</h2>
+            <span id="walletTotalPill" class="badge badge-ok" style="font-size:12px;">Rp 0</span>
+          </div>
+          <div id="walletGridBody" class="wallet-grid"></div>
+        </div>
+
+        <div class="card bendahara-only hidden" id="ringkasanUnitCard">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-layer-group text-green"></i> Arus Kas per Unit</h2>
+            <span style="font-size:11.5px; color:var(--muted);">Ketuk unit untuk detail</span>
+          </div>
+          <div class="table-wrap">
+            <table class="mobile-cards">
+              <thead>
+                <tr>
+                  <th>Unit</th>
+                  <th class="num-col">Pemasukan</th>
+                  <th class="num-col">Pengeluaran</th>
+                  <th class="num-col">Selisih</th>
+                </tr>
+              </thead>
+              <tbody id="unitTableBody"></tbody>
+            </table>
+          </div>
+          <div id="unitZeroNote" class="hidden" style="margin-top:8px; font-size:12px; color:var(--muted);"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-chart-simple text-blue"></i> Rincian Pos Masuk &amp; Biaya</h2>
+          </div>
+          <div id="categorySummaryWrap"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: INPUT TRANSAKSI -->
+      <section id="tabInput" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-pen-to-square"></i> Input Transaksi Baru</h2>
+          </div>
+
+          <div class="jenis-switch">
+            <div class="jenis-opt active-masuk" id="optMasuk" onclick="setJenis('Pemasukan')">
+              <i class="fa-solid fa-arrow-down"></i> Pemasukan
+            </div>
+            <div class="jenis-opt" id="optKeluar" onclick="setJenis('Pengeluaran')">
+              <i class="fa-solid fa-arrow-up"></i> Pengeluaran
+            </div>
+            <div class="jenis-opt" id="optMutasi" onclick="setJenis('Mutasi')">
+              <i class="fa-solid fa-right-left"></i> Setoran / Mutasi Kas
+            </div>
+          </div>
+
+          <form id="trxForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="trxTanggal">Tanggal</label>
+                <input type="date" id="trxTanggal" required>
+              </div>
+
+              <div class="form-group">
+                <label for="trxUnit">Unit / Program</label>
+                <select id="trxUnit" required onchange="onUnitOrJenisChange()"></select>
+              </div>
+
+              <div class="form-group">
+                <label for="trxKategori">Kategori / Pos</label>
+                <select id="trxKategori" required></select>
+              </div>
+
+              <div class="form-group">
+                <label for="trxNominal">Nominal (Rp)</label>
+                <input type="number" id="trxNominal" inputmode="numeric" min="1" step="1" placeholder="contoh: 250000" required>
+              </div>
+
+              <div class="form-group hidden" id="wrapDompetSumber">
+                <label for="trxDompetSumber">Dari Dompet / Kas (Sumber)</label>
+                <select id="trxDompetSumber"></select>
+              </div>
+
+              <div class="form-group" id="wrapDompetTujuan">
+                <label for="trxDompetTujuan">Masuk ke Dompet / Kas (Tujuan)</label>
+                <select id="trxDompetTujuan"></select>
+              </div>
+
+              <div class="form-group hidden" id="wrapPenerima">
+                <label for="trxPenerimaSelect">Pilih Penerima (Beasiswa / Fakir Miskin)</label>
+                <select id="trxPenerimaSelect" onchange="onPenerimaSelected()"></select>
+              </div>
+
+              <div class="form-group">
+                <label for="trxPenerimaText">Nama Donatur / Penerima (Opsional)</label>
+                <input type="text" id="trxPenerimaText" placeholder="Nama donatur atau penerima dana">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="trxKeterangan">Keterangan Tambahan</label>
+              <textarea id="trxKeterangan" rows="2" placeholder="Catatan detail transaksi..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="trxBukti">Foto Nota / Bukti Transfer (Opsional, otomatis dikompres)</label>
+              <input type="file" id="trxBukti" accept="image/*" onchange="previewBukti(this)">
+              <div id="buktiPreviewWrap" class="hidden" style="margin-top:8px;">
+                <img id="buktiPreviewImg" alt="Preview nota" style="max-height:140px; border-radius:8px; border:1px solid var(--border);">
+              </div>
+            </div>
+
+            <div id="pjPendingHint" class="alert alert-warn hidden">
+              Input dari PJ akan berstatus <strong>Pending</strong> sampai diverifikasi oleh Bendahara Umum.
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-mobile-full" id="btnSubmitTrx">
+              <i class="fa-solid fa-save"></i> Simpan Transaksi
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 2B: IMPORT CHAT WA / MUTASI BANK BSI / BUKU KAS SAB -->
+      <section id="tabImportWa" class="tab-panel hidden">
+        <div class="card">
+          <div class="jenis-switch bendahara-only hidden" style="grid-template-columns:repeat(3, 1fr); margin-bottom:14px;">
+            <div class="jenis-opt active-masuk" id="impOptWa" onclick="setImportMode('wa')">
+              <i class="fa-brands fa-whatsapp"></i> WA Unit
+            </div>
+            <div class="jenis-opt" id="impOptBsi" onclick="setImportMode('bsi')">
+              <i class="fa-solid fa-building-columns"></i> Bank BSI
+            </div>
+            <div class="jenis-opt" id="impOptSab" onclick="setImportMode('sab')">
+              <i class="fa-solid fa-faucet-drip"></i> Buku Kas SAB
+            </div>
+          </div>
+
+          <div id="waImportPanel">
+            <div class="card-header">
+              <h2 class="card-title"><i class="fa-brands fa-whatsapp text-green"></i> Import Laporan dari Chat WhatsApp</h2>
+            </div>
+            <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+              Tempel laporan bulanan WhatsApp (seperti format <em>Monthly Report Ash Shalihin Water</em> atau daftar pengeluaran bertanggal) di bawah ini. Aplikasi akan memecah pemasukan &amp; pengeluaran otomatis untuk Anda periksa sebelum disimpan.
+            </p>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="waUnit">Unit / Program</label>
+                <select id="waUnit"></select>
+              </div>
+              <div class="form-group">
+                <label for="waDompet">Dompet / Kas yang Menerima &amp; Mengeluarkan</label>
+                <select id="waDompet" onchange="if(state.waParsedRows.length) renderWaPreview()"></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="waImportText">Tempel Teks Laporan WhatsApp</label>
+              <textarea id="waImportText" rows="10" placeholder="Tempel pesan WhatsApp di sini..."></textarea>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-dark" onclick="parseWaReport()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Teks WA
+              </button>
+              <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
+            </div>
+          </div>
+
+          <div id="bsiImportPanel" class="hidden">
+            <div class="card-header">
+              <h2 class="card-title"><i class="fa-solid fa-building-columns text-blue"></i> Import Mutasi Rekening BSI</h2>
+            </div>
+            <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+              Upload file <strong>PDF Rekening Koran BSI</strong> langsung atau tempel teks mutasi. Sistem otomatis memisahkan donatur masuk, biaya admin bank, bagi hasil, dan transfer mutasi antar rekening yayasan.
+            </p>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="bsiDompet">Rekening Bank (Dompet)</label>
+                <select id="bsiDompet" onchange="if(state.waParsedRows.length) renderWaPreview()"></select>
+              </div>
+              <div class="form-group">
+                <label for="bsiUnit">Unit / Program Terkait</label>
+                <select id="bsiUnit"></select>
+              </div>
+              <div class="form-group">
+                <label for="bsiMutasiTarget">Tujuan Transfer Keluar (Mutasi)</label>
+                <select id="bsiMutasiTarget"></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="bsiPdfFile">Upload PDF Mutasi Rekening BSI (Otomatis Terbaca)</label>
+              <input type="file" id="bsiPdfFile" accept="application/pdf" onchange="handleBsiPdfUpload(this)">
+            </div>
+
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px; font-size:13px;">
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="bsiSkipAdminReversal" style="width:auto; min-height:auto;"> Abaikan koreksi balik admin (kode 962)
+              </label>
+              <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <input type="checkbox" id="bsiIncludeBonus" checked style="width:auto; min-height:auto;"> Sertakan Bagi Hasil / Bonus bank
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label for="bsiImportText">Atau Tempel Teks / Copy-Paste Rekening Koran BSI</label>
+              <textarea id="bsiImportText" rows="7" placeholder="Teks PDF otomatis muncul di sini saat upload, atau paste manual mutasi BSI..."></textarea>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-dark" onclick="parseBsiMutation()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Mutasi BSI
+              </button>
+              <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
+            </div>
+          </div>
+
+          <div id="sabImportPanel" class="hidden">
+            <div class="card-header">
+              <h2 class="card-title"><i class="fa-solid fa-faucet-drip text-blue"></i> Input Rekap Foto Buku Kas SAB</h2>
+            </div>
+            <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+              Upload foto buku kas Bendahara SAB untuk <strong>dibaca otomatis</strong> oleh AI (atau ketik ringkas per baris). Hasilnya langsung tampil di tabel preview di bawah untuk dicek kesesuaian Saldo Akhirnya sebelum disimpan.
+            </p>
+
+            <div id="sabOcrKeyHint" class="hidden" style="margin-bottom:12px; padding:10px 12px; border-radius:10px; background:#fffbeb; border:1px solid #fde68a; font-size:12.5px; color:#92400e; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span><i class="fa-solid fa-key"></i> Agar foto tulisan tangan terbaca otomatis, pasang <strong>Gemini API Key (gratis)</strong> di tab Pengaturan.</span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="openSettingTab()">Buka Pengaturan</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="sabMonth">Bulan Buku Kas</label>
+                <select id="sabMonth"></select>
+              </div>
+              <div class="form-group">
+                <label for="sabDompet">Dompet SAB</label>
+                <select id="sabDompet" onchange="if(state.waParsedRows.length) renderWaPreview()"></select>
+              </div>
+              <div class="form-group">
+                <label for="sabUnit">Unit Terkait</label>
+                <select id="sabUnit"></select>
+              </div>
+              <div class="form-group">
+                <label for="sabSaldoAwal">Saldo Awal di Foto (Rp, Otomatis / Opsional)</label>
+                <input type="number" id="sabSaldoAwal" inputmode="numeric" placeholder="misal: 32183000" oninput="if(state.importMode==='sab'&&state.waParsedRows.length) renderWaPreview()">
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:10px;">
+              <label for="sabFotoFile">Upload Foto Buku Kas SAB (Dibaca Otomatis AI &amp; Jadi Bukti Arsip)</label>
+              <input type="file" id="sabFotoFile" accept="image/*" onchange="previewSabFoto(this)">
+              <div id="sabFotoPreviewWrap" class="hidden" style="margin-top:8px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <img id="sabFotoPreviewImg" alt="Preview foto buku kas SAB" onclick="openSabFotoModal()" title="Ketuk untuk perbesar" style="max-height:82px; border-radius:6px; border:1px solid var(--border); cursor:pointer;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-blue btn-sm" id="btnOcrSab" onclick="readSabFotoAuto()">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Baca Foto Otomatis
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="toggleSabStickyPhoto(true)">
+                    <i class="fa-solid fa-table-columns"></i> Tempel di Layar
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="clearSabFoto()">Hapus Foto</button>
+                </div>
+              </div>
+              <div id="sabOcrStatus" class="hidden" style="margin-top:8px; padding:8px 10px; border-radius:8px; font-size:12.5px;"></div>
+            </div>
+
+            <div class="pos-chip-row" style="margin-bottom:8px;">
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('05 pulsa air GRF -205rb')">+ Pulsa Air (205rb)</button>
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('tarikan air BNG +')">+ Tarikan Air</button>
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('27 beli pralon -')">+ Pralon / Pipa</button>
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('u/ Petugas Air -1200rb')">+ Honor Petugas</button>
+              <button type="button" class="pos-chip" onclick="appendSabTemplate('mutasi Ambulance u/ Sosial Ambulance -500rb')">+ Mutasi Unit</button>
+            </div>
+
+            <div class="form-group">
+              <label for="sabImportText">Daftar Baris Transaksi Buku Kas SAB</label>
+              <textarea id="sabImportText" rows="8" placeholder="Contoh:&#10;05 pulsa air GRF -205rb&#10;12 pulsa air BNG -205rb&#10;27 beli pralon ke GD (Rohiman) -1738rb&#10;tarikan air BNG +1056rb&#10;tarikan air GRF +1467rb&#10;mutasi Ambulance u/ Sosial Ambulance -500rb&#10;u/ Petugas Air -1200rb"></textarea>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-dark" onclick="parseSabText()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Analisa Catatan SAB
+              </button>
+              <button type="button" class="btn btn-outline" onclick="addBlankSabRow()">
+                <i class="fa-solid fa-plus"></i> Tambah Baris di Tabel
+              </button>
+              <button type="button" class="btn btn-outline" onclick="clearWaImport()">Bersihkan</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="sabStickyPhotoBox" class="sticky-photo-dock hidden">
+          <div class="sticky-photo-bar">
+            <strong style="font-size:12.5px;"><i class="fa-solid fa-image text-blue"></i> Foto Buku Kas (Geser / Zoom)</strong>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="zoomSabStickyPhoto(-0.35)" title="Perkecil" style="min-height:28px; padding:2px 9px;">-</button>
+              <span id="sabStickyZoomLabel" style="font-size:11.5px; font-weight:700; min-width:38px; text-align:center;">100%</span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="zoomSabStickyPhoto(0.35)" title="Perbesar" style="min-height:28px; padding:2px 9px;">+</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="openSabFotoModal()" title="Layar Penuh" style="min-height:28px; padding:2px 9px;"><i class="fa-solid fa-expand"></i></button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleSabStickyPhoto(false)" title="Tutup panel foto" style="min-height:28px; padding:2px 9px;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+          </div>
+          <div class="sticky-photo-scroll">
+            <img id="sabStickyPhotoImg" alt="Foto Buku Kas SAB">
+          </div>
+        </div>
+
+        <div id="waPreviewCard" class="card hidden">
+          <div class="card-header">
+            <h2 class="card-title">Preview Hasil Analisa (<span id="waPreviewCount">0</span> Baris)</h2>
+          </div>
+
+          <div class="stats-grid" id="waPreviewSummary"></div>
+
+          <div class="table-wrap" style="margin-bottom:14px;">
+            <table class="mobile-cards">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Jenis</th>
+                  <th>Kategori / Alur</th>
+                  <th>Nominal (Rp)</th>
+                  <th>Donatur &amp; Keterangan</th>
+                  <th>Hapus</th>
+                </tr>
+              </thead>
+              <tbody id="waPreviewBody"></tbody>
+            </table>
+          </div>
+
+          <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+            <input type="checkbox" id="waAutoMutasi" style="width:auto;">
+            <label for="waAutoMutasi" style="margin:0; cursor:pointer;">
+              Sekaligus catat <strong>Mutasi Setoran</strong> saldo bersih (<span id="waNettoLabel">Rp 0</span>) ke <strong>Rekening Yayasan</strong>
+            </label>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-mobile-full" id="btnSaveWaBatch" onclick="submitWaBatch()">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Semua ke Google Sheets
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: RIWAYAT & VERIFIKASI -->
+      <section id="tabRiwayat" class="tab-panel hidden">
+        <div class="jenis-switch bendahara-or-amb hidden no-print" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
+          <div class="jenis-opt active-masuk" id="lapOptKeuangan" onclick="setLaporanView('keuangan')">
+            <i class="fa-solid fa-file-invoice"></i> Transaksi Kas
+          </div>
+          <div class="jenis-opt" id="lapOptAmb" onclick="setLaporanView('ambulance')">
+            <i class="fa-solid fa-truck-medical"></i> Log Giat Ambulance
+          </div>
+        </div>
+
+        <div id="lapAmbCard" class="card hidden no-print" style="padding:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <strong style="font-size:15px;"><i class="fa-solid fa-truck-medical text-red"></i> Log Giat Ambulance (<span id="bendAmbMonthCount">0</span>)</strong>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <select id="bendAmbMonth" onchange="renderBendAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;"></select>
+              <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('bendAmbMonth', 'bendAmbWaOutput')">
+                <i class="fa-brands fa-whatsapp"></i> Salin WA
+              </button>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; cursor:pointer;">
+              <input type="checkbox" id="chkPrintAmbFotos" style="width:auto; min-height:auto;"> Sertakan Foto
+            </label>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-blue btn-sm" onclick="printAmbLaporan('monthly')">
+                <i class="fa-solid fa-print"></i> Cetak Bulanan
+              </button>
+              <button type="button" class="btn btn-dark btn-sm" onclick="printAmbLaporan('yearly')">
+                <i class="fa-solid fa-print"></i> Cetak Tahunan
+              </button>
+            </div>
+          </div>
+          <div id="bendAmbSummaryPills" class="amb-pill-wrap" style="margin-bottom:8px;"></div>
+          <div id="bendAmbYearlyBox" class="amb-km-strip" style="margin-bottom:10px;"></div>
+          <textarea id="bendAmbWaOutput" rows="8" class="hidden" style="margin-bottom:10px;"></textarea>
+          <div id="bendAmbLogList"></div>
+        </div>
+
+        <div id="lapKeuanganCard" class="card">
+          <div class="card-header no-print">
+            <h2 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Daftar Transaksi</h2>
+            <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; cursor:pointer; margin-right:2px;">
+                <input type="checkbox" id="chkPrintNotas" style="width:auto; min-height:auto;"> Sertakan Nota
+              </label>
+              <button type="button" class="btn btn-outline btn-sm" onclick="exportLaporanFeedbackImage()" title="Buat gambar rekap PNG siap kirim ke WhatsApp">
+                <i class="fa-brands fa-whatsapp text-green"></i> Gambar WA
+              </button>
+              <button class="btn btn-dark btn-sm" onclick="printLaporanFormal()">
+                <i class="fa-solid fa-print"></i> Cetak Laporan
+              </button>
+            </div>
+          </div>
+
+          <div class="filter-bar filter-bar-compact no-print" style="margin-bottom:12px;">
+            <select id="filterTrxMonth" onchange="renderRiwayat()"></select>
+            <select id="filterTrxStatus" onchange="renderRiwayat()">
+              <option value="">Semua Status</option>
+              <option value="Pending">Pending</option>
+              <option value="Disetujui">Disetujui</option>
+              <option value="Ditolak">Ditolak</option>
+            </select>
+            <select id="filterTrxUnit" class="bendahara-only hidden" onchange="renderRiwayat()"></select>
+            <input type="text" id="filterTrxSearch" placeholder="Cari keterangan..." oninput="renderRiwayat()">
+          </div>
+
+          <div id="approveBatchBar" class="hidden no-print" style="margin-bottom:12px;">
+            <button type="button" id="btnApproveMonthBatch" class="btn btn-primary btn-sm btn-block" onclick="approveBatchFiltered()">
+              <i class="fa-solid fa-check-double"></i> Setujui Semua Bulan / Filter Ini (<span id="approveBatchCount">0</span> Pending)
+            </button>
+          </div>
+
+          <div class="print-only" style="margin-bottom:14px;">
+            <h2 style="font-size:16px; margin-bottom:2px;">LAPORAN KEUANGAN YAYASAN</h2>
+            <div id="printReportMeta" style="font-size:12px; color:#475569;"></div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="mobile-cards">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Keterangan</th>
+                  <th class="num-col">Pemasukan</th>
+                  <th class="num-col">Pengeluaran</th>
+                  <th class="no-print">Status</th>
+                  <th class="no-print">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="trxTableBody"></tbody>
+              <tfoot id="trxTableFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PENERIMA BEASISWA & FAKIR MISKIN (BENDAHARA) -->
+      <section id="tabPenerima" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Tambah Penerima Rutin (Beasiswa Mahasiswa / Fakir Miskin)</h2>
+          </div>
+          <form id="penerimaForm" class="form-grid">
+            <div class="form-group">
+              <label for="penProgram">Program</label>
+              <select id="penProgram">
+                <option value="Beasiswa Mahasiswa">Beasiswa Mahasiswa</option>
+                <option value="Fakir Miskin">Fakir Miskin</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="penNama">Nama Lengkap</label>
+              <input type="text" id="penNama" required placeholder="Nama mahasiswa / warga">
+            </div>
+            <div class="form-group">
+              <label for="penKet">Keterangan (Kampus/Alamat)</label>
+              <input type="text" id="penKet" placeholder="misal: Semester 4 / RT 03">
+            </div>
+            <div class="form-group">
+              <label for="penNominal">Nominal Rutin / Bulan (Rp)</label>
+              <input type="number" id="penNominal" inputmode="numeric" min="0" value="0">
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+              <button type="submit" class="btn btn-primary btn-block">Tambah Penerima</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Daftar Penerima & Status Penyaluran Bulan Ini</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="mobile-cards">
+              <thead>
+                <tr>
+                  <th>Program</th>
+                  <th>Nama</th>
+                  <th>Keterangan</th>
+                  <th>Nominal Rutin</th>
+                  <th>Status Bulan Ini</th>
+                  <th>Aktif</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="penerimaTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: KELOLA PJ & DOMPET (BENDAHARA) -->
+      <section id="tabPengaturan" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Rekening &amp; Dompet Kas</h2>
+          </div>
+
+          <form id="dompetForm" class="form-grid" style="margin-bottom:14px;">
+            <div class="form-group">
+              <label for="domNama">Nama Rekening / Kas Baru</label>
+              <input type="text" id="domNama" required placeholder="misal: Rekening Kesehatan / Rekening PAUD">
+            </div>
+            <div class="form-group">
+              <label for="domUnit">Unit Terkait</label>
+              <select id="domUnit">
+                <option value="Pusat">Pusat (Umum)</option>
+                <option value="Ambulance">Ambulance / Kesehatan</option>
+                <option value="PAUD">PAUD</option>
+                <option value="TPQ">TPQ</option>
+                <option value="Rumah Tahfidz">Rumah Tahfidz</option>
+                <option value="Depot Air">Depot Air</option>
+                <option value="PDAM Masjid">PDAM Masjid</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="domSaldoAwal">Saldo Awal (Rp)</label>
+              <input type="number" id="domSaldoAwal" inputmode="decimal" step="any" value="0">
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+              <button type="submit" class="btn btn-primary btn-block">Tambah Rekening / Kas</button>
+            </div>
+          </form>
+
+          <div class="table-wrap">
+            <table class="mobile-cards">
+              <thead>
+                <tr>
+                  <th>Nama Dompet / Rekening</th>
+                  <th>Unit Terkait</th>
+                  <th>Saldo Awal (Rp)</th>
+                  <th>Simpan</th>
+                </tr>
+              </thead>
+              <tbody id="dompetSettingBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Tambah Akun PJ / Bendahara</h2>
+          </div>
+          <form id="userForm" class="form-grid">
+            <div class="form-group">
+              <label for="usrNama">Nama Lengkap</label>
+              <input type="text" id="usrNama" required placeholder="misal: Ustadz Budi">
+            </div>
+            <div class="form-group">
+              <label for="usrUsername">Username</label>
+              <input type="text" id="usrUsername" required placeholder="misal: pj_tpq2">
+            </div>
+            <div class="form-group">
+              <label for="usrPin">PIN / Password</label>
+              <input type="text" id="usrPin" required placeholder="minimal 4 digit">
+            </div>
+            <div class="form-group">
+              <label for="usrRole">Role</label>
+              <select id="usrRole" onchange="toggleUsrUnit()">
+                <option value="pj">PJ Unit</option>
+                <option value="bendahara">Bendahara Umum</option>
+              </select>
+            </div>
+            <div class="form-group" id="wrapUsrUnit">
+              <label for="usrUnit">Unit</label>
+              <select id="usrUnit">
+                <option value="PAUD">PAUD</option>
+                <option value="TPQ">TPQ</option>
+                <option value="Rumah Tahfidz">Rumah Tahfidz</option>
+                <option value="Depot Air">Depot Air</option>
+                <option value="PDAM Masjid">PDAM Masjid</option>
+                <option value="Ambulance">Ambulance</option>
+              </select>
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+              <button type="submit" class="btn btn-primary btn-block">Tambah Akun</button>
+            </div>
+          </form>
+
+          <div class="table-wrap" style="margin-top:16px;">
+            <table class="mobile-cards">
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>Username</th>
+                  <th>Role / Unit</th>
+                  <th>PIN / Password Baru</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-wand-magic-sparkles text-blue"></i> Baca Foto Otomatis (Gemini AI)</h2>
+            <span id="geminiKeyStatusBadge" class="badge badge-pending">Belum Diatur</span>
+          </div>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+            Digunakan untuk membaca tulisan tangan pada foto <strong>Buku Kas SAB</strong> secara otomatis saat di-upload. API Key gratis bisa dibuat di <strong>aistudio.google.com/apikey</strong> dan disimpan aman di Google Apps Script Anda.
+          </p>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="geminiApiKeyInput">Gemini API Key</label>
+              <input type="password" id="geminiApiKeyInput" placeholder="Tempel API Key (contoh: AQ... atau AIza...)" autocomplete="off">
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end; gap:8px;">
+              <button type="button" id="btnSaveGeminiKey" class="btn btn-primary" style="flex:2;" onclick="saveGeminiApiKey()">
+                <i class="fa-solid fa-save"></i> Simpan Key
+              </button>
+              <button type="button" class="btn btn-outline" style="flex:1;" onclick="clearGeminiApiKey()">Hapus</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL EDIT GIAT AMBULANCE -->
+  <div id="editAmbModal" class="modal-overlay hidden no-print" onclick="if(event.target===this) closeModal('editAmbModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong><i class="fa-solid fa-pen-to-square text-blue"></i> Edit Giat Ambulance</strong>
+        <button type="button" class="btn btn-outline btn-icon" onclick="closeModal('editAmbModal')" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="editAmbForm" onsubmit="saveEditAmbGiat(event)">
+        <input type="hidden" id="editAmbId">
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbTanggal">Tanggal</label>
+            <input type="date" id="editAmbTanggal" required>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbJenis">Jenis Giat</label>
+            <select id="editAmbJenis" required>
+              <option value="Antar Pasien">Antar Pasien</option>
+              <option value="Emergency">Emergency</option>
+              <option value="Rujuk">Rujuk</option>
+              <option value="Jemput Pasien">Jemput Pasien</option>
+              <option value="Mobilisasi">Mobilisasi</option>
+              <option value="Giat Sosial / Dakwah">Giat Sosial / Dakwah</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbAsal">Asal / Kec</label>
+            <input type="text" id="editAmbAsal">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbTujuan">Tujuan / RS</label>
+            <input type="text" id="editAmbTujuan" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbPasien">Nama Pasien</label>
+            <input type="text" id="editAmbPasien">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editAmbAlamat">Alamat / Dusun</label>
+            <input type="text" id="editAmbAlamat">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="editAmbKet">Keterangan</label>
+          <input type="text" id="editAmbKet">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="editAmbFoto">Ganti Foto Dokumentasi (Opsional)</label>
+          <input type="file" id="editAmbFoto" accept="image/*" onchange="previewEditAmbFoto(this)">
+          <div id="editAmbFotoInfo" style="font-size:11.5px; color:var(--muted); margin-top:4px;"></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeModal('editAmbModal')">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveEditAmb" style="flex:2;">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT TRANSAKSI KEUANGAN -->
+  <div id="editTrxModal" class="modal-overlay hidden no-print" onclick="if(event.target===this) closeModal('editTrxModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong><i class="fa-solid fa-pen-to-square text-blue"></i> Edit Transaksi</strong>
+        <button type="button" class="btn btn-outline btn-icon" onclick="closeModal('editTrxModal')" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="editTrxForm" onsubmit="saveEditTrx(event)">
+        <input type="hidden" id="editTrxId">
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxTanggal">Tanggal</label>
+            <input type="date" id="editTrxTanggal" required>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxJenis">Jenis</label>
+            <select id="editTrxJenis" onchange="onEditTrxJenisChange()">
+              <option value="Pemasukan">Pemasukan</option>
+              <option value="Pengeluaran">Pengeluaran</option>
+              <option value="Mutasi">Mutasi</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" id="editTrxUnitWrap" style="margin-bottom:8px;">
+            <label for="editTrxUnit">Unit</label>
+            <select id="editTrxUnit"></select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxKategori">Kategori</label>
+            <input type="text" id="editTrxKategori" required>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" id="editTrxSumberWrap" style="margin-bottom:8px;">
+            <label for="editTrxSumber">Dompet Sumber</label>
+            <select id="editTrxSumber"></select>
+          </div>
+          <div class="form-group" id="editTrxTujuanWrap" style="margin-bottom:8px;">
+            <label for="editTrxTujuan">Dompet Tujuan</label>
+            <select id="editTrxTujuan"></select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxNominal">Nominal (Rp)</label>
+            <input type="number" id="editTrxNominal" inputmode="decimal" step="any" min="0" required>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="editTrxPenerima">Donatur / Penerima</label>
+            <input type="text" id="editTrxPenerima">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="editTrxKet">Keterangan</label>
+          <input type="text" id="editTrxKet">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="editTrxBukti">Ganti Foto Nota (Opsional)</label>
+          <input type="file" id="editTrxBukti" accept="image/*" onchange="previewEditTrxBukti(this)">
+          <div id="editTrxBuktiInfo" style="font-size:11.5px; color:var(--muted); margin-top:4px;"></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeModal('editTrxModal')">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveEditTrx" style="flex:2;">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PREVIEW PDF A4 -->
+  <div id="printPreviewModal" class="modal-overlay a4-preview-overlay hidden no-print" onclick="if(event.target===this) closeModal('printPreviewModal')">
+    <div class="a4-preview-dialog">
+      <div class="a4-preview-toolbar">
+        <div style="min-width:0;">
+          <div style="font-weight:700; font-size:14px; display:flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-file-pdf text-red"></i>
+            <span id="printPreviewTitle">Preview PDF (A4)</span>
+          </div>
+          <div id="printPreviewSubtitle" style="font-size:11.5px; color:var(--muted);">Ukuran Kertas A4 Portrait &bull; Siap cetak atau Simpan sebagai PDF</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="confirmPrintPreview()">
+            <i class="fa-solid fa-print"></i> Cetak / Simpan PDF
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('printPreviewModal')">
+            <i class="fa-solid fa-xmark"></i> Tutup
+          </button>
+        </div>
+      </div>
+      <div class="a4-preview-stage">
+        <div id="printPreviewPaper" class="a4-paper-stack"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PREVIEW FOTO / NOTA -->
+  <div id="mediaPreviewModal" class="modal-overlay hidden no-print" onclick="if(event.target===this) closeModal('mediaPreviewModal')">
+    <div class="modal-card media-preview-card">
+      <div class="modal-head">
+        <div style="min-width:0; padding-right:8px;">
+          <h3 id="mediaPreviewTitle" style="font-size:15px; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Preview Foto</h3>
+          <div id="mediaPreviewSubtitle" style="font-size:11.5px; color:var(--muted); margin-top:2px;"></div>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon" onclick="closeModal('mediaPreviewModal')" aria-label="Tutup">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="mediaPreviewBody" class="media-preview-body"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <a id="mediaPreviewDriveLink" href="#" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="font-size:12px;">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka File Asli
+          </a>
+          <button type="button" id="mediaPreviewShareBtn" class="btn btn-primary btn-sm hidden" onclick="shareGeneratedFeedbackImage()">
+            <i class="fa-brands fa-whatsapp"></i> Kirim / Bagikan
+          </button>
+          <a id="mediaPreviewDownloadBtn" href="#" download="rekap-kas.png" class="btn btn-dark btn-sm hidden">
+            <i class="fa-solid fa-download"></i> Simpan Gambar
+          </a>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('mediaPreviewModal')">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="printOnlyDoc" class="print-doc hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>window.APP_MODE = "tahfidz";</script>
+  <script src="config.js?v=20261204a"></script>
+  <script src="app.js?v=20261204a"></script>
+</body>
+</html>
