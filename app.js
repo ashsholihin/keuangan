@@ -123,6 +123,30 @@ function showToast(msg) {
   }, 3200);
 }
 
+var _activeApiCount = 0;
+
+function setGlobalSyncing(active, label) {
+  var pill = document.getElementById("syncPill");
+  var pillTxt = document.getElementById("syncPillText");
+  var bar = document.getElementById("topSyncBar");
+  var icon = document.getElementById("refreshTopIcon");
+  var btn = document.getElementById("btnRefreshTop");
+
+  if (pill) pill.classList.toggle("hidden", !active);
+  if (pillTxt && label) pillTxt.textContent = label;
+  if (bar) bar.classList.toggle("hidden", !active);
+  if (icon) icon.classList.toggle("fa-spin", !!active);
+  if (btn) btn.disabled = !!active;
+}
+
+function getApiSyncLabel(action) {
+  if (action === "getDashboard") return "Memuat ulang...";
+  if (String(action).indexOf("delete") === 0) return "Menghapus...";
+  if (action === "verifyTransaksi" || action === "approveBatchTransaksi") return "Memproses...";
+  if (action === "login") return "Masuk...";
+  return "Menyimpan...";
+}
+
 async function apiCall(action, extraBody) {
   var url = getGasUrl();
   if (!url) {
@@ -133,17 +157,26 @@ async function apiCall(action, extraBody) {
     payload.auth = state.auth;
   }
 
-  var res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(payload)
-  });
+  _activeApiCount++;
+  setGlobalSyncing(true, getApiSyncLabel(action));
+  try {
+    var res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
 
-  var data = await res.json();
-  if (!data.ok) {
-    throw new Error(data.error || "Terjadi kesalahan pada server.");
+    var data = await res.json();
+    if (!data.ok) {
+      throw new Error(data.error || "Terjadi kesalahan pada server.");
+    }
+    return data;
+  } finally {
+    _activeApiCount = Math.max(0, _activeApiCount - 1);
+    if (_activeApiCount === 0) {
+      setGlobalSyncing(false);
+    }
   }
-  return data;
 }
 
 // INIT & PWA MODE

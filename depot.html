@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203p">
+  <link rel="stylesheet" href="style.css?v=20261203q">
 </head>
 <body>
 
@@ -76,14 +76,16 @@
         </div>
         <div class="topbar-actions">
           <span class="user-pill" id="userBadge">-</span>
-          <button type="button" class="btn btn-outline btn-icon" onclick="refreshData()" title="Muat ulang data" aria-label="Refresh">
-            <i class="fa-solid fa-rotate"></i>
+          <span id="syncPill" class="sync-pill hidden"><i class="fa-solid fa-spinner fa-spin"></i> <span id="syncPillText">Sinkron...</span></span>
+          <button type="button" id="btnRefreshTop" class="btn btn-outline btn-icon" onclick="refreshData()" title="Muat ulang data" aria-label="Refresh">
+            <i id="refreshTopIcon" class="fa-solid fa-rotate"></i>
           </button>
           <button type="button" class="btn btn-danger btn-icon" onclick="logout()" title="Keluar" aria-label="Keluar">
             <i class="fa-solid fa-arrow-right-from-bracket"></i>
           </button>
         </div>
       </div>
+      <div id="topSyncBar" class="top-sync-bar hidden"></div>
     </header>
 
     <main class="container">
@@ -1161,7 +1163,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = "depot";</script>
-  <script src="config.js?v=20261203p"></script>
-  <script src="app.js?v=20261203p"></script>
+  <script src="config.js?v=20261203q"></script>
+  <script src="app.js?v=20261203q"></script>
 </body>
 </html>
