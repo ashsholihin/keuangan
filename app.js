@@ -2653,6 +2653,7 @@ function previewAmbGiatFoto(input) {
 
 async function submitAmbGiat(e) {
   e.preventDefault();
+  var savedTanggal = document.getElementById("ambGiatTanggal").value;
   var btn = document.getElementById("btnAmbSaveGiat");
   btn.disabled = true;
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
@@ -2660,7 +2661,7 @@ async function submitAmbGiat(e) {
   try {
     await apiCall("addLogAmbulance", {
       payload: {
-        tanggal: document.getElementById("ambGiatTanggal").value,
+        tanggal: savedTanggal,
         jenis_giat: document.getElementById("ambJenisGiat").value,
         asal: document.getElementById("ambAsal").value.trim(),
         tujuan: document.getElementById("ambTujuan").value.trim(),
@@ -2671,6 +2672,9 @@ async function submitAmbGiat(e) {
       }
     });
     showToast("Giat Ambulance tersimpan!");
+    if (savedTanggal && document.getElementById("ambFilterMonth")) {
+      document.getElementById("ambFilterMonth").value = savedTanggal.slice(0, 7);
+    }
     document.getElementById("ambTujuan").value = "";
     document.getElementById("ambPasien").value = "";
     document.getElementById("ambAlamat").value = "";
@@ -2687,7 +2691,11 @@ async function submitAmbGiat(e) {
 
 function buildAmbLogListHtml(rows) {
   if (!rows.length) {
-    return '<div style="text-align:center; color:var(--muted); padding:20px; font-size:13px;">Belum ada catatan giat pada bulan ini.</div>';
+    var totalAll = (state.logAmbulance || []).length;
+    var extraHint = totalAll > 0
+      ? '<div style="margin-top:4px; font-size:12px;">Ada <strong>' + totalAll + " giat</strong> di bulan lain &mdash; ubah pemilih bulan di atas untuk melihat.</div>"
+      : "";
+    return '<div style="text-align:center; color:var(--muted); padding:20px; font-size:13px;">Belum ada catatan giat pada bulan ini.' + extraHint + "</div>";
   }
   var isBendahara = state.user && state.user.role === "bendahara";
   var html = "";
