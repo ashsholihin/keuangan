@@ -2584,9 +2584,18 @@ function renderAmbSection() {
   var ambBar = document.getElementById("ambSummaryCards");
   if (ambBar) {
     ambBar.innerHTML =
-      '<div class="depot-stat"><span class="ds-lbl">Giat Bulan Ini</span><strong class="text-blue">' + giatMonth + "x</strong></div>" +
-      '<div class="depot-stat"><span class="ds-lbl">Keluar Bulan Ini</span><strong class="text-red">' + formatRp(keluarMonth) + "</strong></div>" +
-      '<div class="depot-stat"><span class="ds-lbl">Kas Tunai</span><strong class="' + (kasAmb >= 0 ? "text-green" : "text-red") + '">' + formatRp(kasAmb) + "</strong></div>";
+      '<div class="depot-mini-card">' +
+        '<div class="depot-mini-label">Giat Bulan Ini</div>' +
+        '<div class="depot-mini-val text-blue">' + giatMonth + "x</div>" +
+      "</div>" +
+      '<div class="depot-mini-card">' +
+        '<div class="depot-mini-label">Keluar Bulan Ini</div>' +
+        '<div class="depot-mini-val text-red">' + formatRp(keluarMonth) + "</div>" +
+      "</div>" +
+      '<div class="depot-mini-card">' +
+        '<div class="depot-mini-label">Kas Tunai</div>' +
+        '<div class="depot-mini-val ' + (kasAmb >= 0 ? "text-green" : "text-red") + '">' + formatRp(kasAmb) + "</div>" +
+      "</div>";
   }
 
   renderAmbLog();
