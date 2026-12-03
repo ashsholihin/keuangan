@@ -98,6 +98,88 @@ function currentMonthISO() {
   return todayISO().slice(0, 7);
 }
 
+var BULAN_NAMES_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+function formatMonthLabelIndo(ym) {
+  var s = String(ym || "").trim();
+  var m = s.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return s;
+  var idx = Number(m[2]) - 1;
+  return (BULAN_NAMES_ID[idx] || m[2]) + " " + m[1];
+}
+
+function getAvailableMonthOptions() {
+  var map = {};
+  var now = new Date();
+  var curYear = now.getFullYear();
+
+  for (var m = 1; m <= 12; m++) {
+    map[curYear + "-" + String(m).padStart(2, "0")] = true;
+  }
+  for (var back = 0; back < 18; back++) {
+    var dt = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    var ym = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0");
+    map[ym] = true;
+  }
+
+  (state.transaksi || []).forEach(function(t) {
+    var ym = String(t.tanggal || "").slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym)) map[ym] = true;
+  });
+  (state.logAmbulance || []).forEach(function(g) {
+    var ym = String(g.tanggal || "").slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym)) map[ym] = true;
+  });
+  (state.kmAmbulance || []).forEach(function(k) {
+    var ym = String(k.bulan || "").slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym)) map[ym] = true;
+  });
+
+  return Object.keys(map).sort().reverse();
+}
+
+function populateMonthSelect(selectId, defaultYm, allowAll) {
+  var sel = document.getElementById(selectId);
+  if (!sel) return;
+  var fallback = defaultYm || currentMonthISO();
+  var targetVal = sel.dataset.initialized ? sel.value : (sel.value || fallback);
+  var months = getAvailableMonthOptions();
+  if (/^\d{4}-\d{2}$/.test(targetVal) && months.indexOf(targetVal) === -1) {
+    months.push(targetVal);
+    months.sort().reverse();
+  }
+  var html = allowAll ? '<option value="">Semua Bulan</option>' : "";
+  months.forEach(function(ym) {
+    html += '<option value="' + ym + '">' + escapeHtml(formatMonthLabelIndo(ym)) + "</option>";
+  });
+  sel.innerHTML = html;
+  if (targetVal === "" && allowAll) {
+    sel.value = "";
+  } else if (months.indexOf(targetVal) !== -1) {
+    sel.value = targetVal;
+  } else {
+    sel.value = allowAll ? "" : (months[0] || "");
+  }
+  sel.dataset.initialized = "1";
+}
+
+function setSelectMonthValue(selectId, ym) {
+  var sel = document.getElementById(selectId);
+  if (!sel) return;
+  var val = String(ym || "").slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(val)) return;
+  var exists = Array.prototype.some.call(sel.options, function(o) { return o.value === val; });
+  if (!exists) {
+    var opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = formatMonthLabelIndo(val);
+    var firstMonthIdx = (sel.options[0] && sel.options[0].value === "") ? 1 : 0;
+    sel.add(opt, firstMonthIdx < sel.options.length ? sel.options[firstMonthIdx] : null);
+  }
+  sel.value = val;
+  sel.dataset.initialized = "1";
+}
+
 function normalizeDateISO(val) {
   if (!val) return "";
   var s = String(val).trim();
@@ -295,7 +377,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
   document.getElementById("trxTanggal").value = todayISO();
   document.getElementById("filterMonthRingkasan").value = todayISO().slice(5, 7);
-  document.getElementById("filterTrxMonth").value = currentMonthISO();
+  populateMonthSelect("filterTrxMonth", currentMonthISO(), true);
 
   var authKey = getAuthStorageKey();
   var savedAuth = localStorage.getItem(authKey) || (!getAppMode() ? (localStorage.getItem("yayasan_auth") || sessionStorage.getItem("yayasan_auth")) : null);
@@ -580,6 +662,11 @@ function populateSelects() {
     yearSel.value = yearSel.dataset.initialized ? prevYear : curYear;
     yearSel.dataset.initialized = "1";
   }
+
+  populateMonthSelect("filterTrxMonth", currentMonthISO(), true);
+  populateMonthSelect("depotWaMonth", currentMonthISO(), false);
+  populateMonthSelect("ambFilterMonth", currentMonthISO(), false);
+  populateMonthSelect("bendAmbMonth", currentMonthISO(), false);
 
   setJenis(state.currentJenis);
 }
@@ -1753,7 +1840,7 @@ function renderDepotSection() {
     if (!waWeekEndEl.value) waWeekEndEl.value = fmtLocal(sunDt);
   }
   var waMonthEl = document.getElementById("depotWaMonth");
-  if (waMonthEl && !waMonthEl.value) waMonthEl.value = currentMonthISO();
+  if (waMonthEl && !waMonthEl.value) setSelectMonthValue("depotWaMonth", currentMonthISO());
 
   var depotTrx = state.transaksi.filter(function(t) {
     return t.unit === "Depot Air" && t.status !== "Ditolak";
@@ -2827,8 +2914,8 @@ async function saveEditAmbGiat(e) {
     showToast("Perubahan giat tersimpan!");
     closeModal("editAmbModal");
     if (savedTgl) {
-      if (document.getElementById("ambFilterMonth")) document.getElementById("ambFilterMonth").value = savedTgl.slice(0, 7);
-      if (document.getElementById("bendAmbMonth")) document.getElementById("bendAmbMonth").value = savedTgl.slice(0, 7);
+      setSelectMonthValue("ambFilterMonth", savedTgl);
+      setSelectMonthValue("bendAmbMonth", savedTgl);
     }
     await loadDashboard();
   } catch (err) {
@@ -2955,7 +3042,7 @@ function renderAmbSection() {
   if (cDate && !cDate.value) cDate.value = todayISO();
 
   var mFilter = document.getElementById("ambFilterMonth");
-  if (mFilter && !mFilter.value) mFilter.value = currentMonthISO();
+  if (mFilter && !mFilter.value) setSelectMonthValue("ambFilterMonth", currentMonthISO());
 
   // Hitung ringkasan bar mini Ambulance (giat bulan ini, pemasukan, pengeluaran, total saldo)
   var curYm = currentMonthISO();
@@ -3067,8 +3154,8 @@ async function submitAmbGiat(e) {
       }
     });
     showToast("Giat Ambulance tersimpan!");
-    if (savedTanggal && document.getElementById("ambFilterMonth")) {
-      document.getElementById("ambFilterMonth").value = savedTanggal.slice(0, 7);
+    if (savedTanggal) {
+      setSelectMonthValue("ambFilterMonth", savedTanggal);
     }
     document.getElementById("ambTujuan").value = "";
     document.getElementById("ambPasien").value = "";

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203t">
+  <link rel="stylesheet" href="style.css?v=20261203u">
 </head>
 <body>
 
@@ -296,7 +296,7 @@
             </button>
           </div>
           <div class="filter-bar" style="margin-bottom:10px;">
-            <input type="month" id="depotWaMonth">
+            <select id="depotWaMonth"></select>
             <button type="button" class="btn btn-dark" onclick="generateDepotWaText()">
               <i class="fa-solid fa-file-lines"></i> Salin Monthly Report
             </button>
@@ -369,7 +369,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <strong style="font-size:14px;"><i class="fa-solid fa-list-check"></i> Riwayat Giat (<span id="ambMonthCount">0</span>)</strong>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-              <input type="month" id="ambFilterMonth" onchange="renderAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;">
+              <select id="ambFilterMonth" onchange="renderAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;"></select>
               <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('ambFilterMonth', 'ambWaOutput')">
                 <i class="fa-brands fa-whatsapp"></i> Salin WA
               </button>
@@ -794,7 +794,7 @@
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
             <strong style="font-size:15px;"><i class="fa-solid fa-truck-medical text-red"></i> Log Giat Ambulance (<span id="bendAmbMonthCount">0</span>)</strong>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-              <input type="month" id="bendAmbMonth" onchange="renderBendAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;">
+              <select id="bendAmbMonth" onchange="renderBendAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;"></select>
               <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('bendAmbMonth', 'bendAmbWaOutput')">
                 <i class="fa-brands fa-whatsapp"></i> Salin WA
               </button>
@@ -833,7 +833,7 @@
           </div>
 
           <div class="filter-bar filter-bar-compact no-print" style="margin-bottom:12px;">
-            <input type="month" id="filterTrxMonth" onchange="renderRiwayat()">
+            <select id="filterTrxMonth" onchange="renderRiwayat()"></select>
             <select id="filterTrxStatus" onchange="renderRiwayat()">
               <option value="">Semua Status</option>
               <option value="Pending">Pending</option>
@@ -1176,7 +1176,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261203t"></script>
-  <script src="app.js?v=20261203t"></script>
+  <script src="config.js?v=20261203u"></script>
+  <script src="app.js?v=20261203u"></script>
 </body>
 </html>
