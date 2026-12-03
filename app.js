@@ -1799,9 +1799,6 @@ function renderWaPreview() {
   var autoMutasiWrap = document.getElementById("waAutoMutasi").parentElement;
   autoMutasiWrap.classList.toggle("hidden", isBsi || isSab || netto <= 0 || document.getElementById("waDompet").value === "Rekening Yayasan");
 
-  var btnFbImg = document.getElementById("btnWaFeedbackImage");
-  if (btnFbImg) btnFbImg.classList.toggle("hidden", !isSab || !rows.length);
-
   if (isSab) {
     var sabAwalEl = document.getElementById("sabSaldoAwal");
     var hasAwal = sabAwalEl && String(sabAwalEl.value).trim() !== "";
@@ -4996,34 +4993,6 @@ function generateAccountingRecapPng(opts) {
   ctx.fillText("Dicetak dari Sistem Keuangan Yayasan • " + formatTanggalIndo(todayISO()), pad + 16, y + 78);
 
   return canvas.toDataURL("image/png");
-}
-
-function exportPreviewFeedbackImage() {
-  if (!state.waParsedRows || !state.waParsedRows.length) {
-    showToast("Belum ada baris transaksi di tabel preview.");
-    return;
-  }
-  var sabYm = (document.getElementById("sabMonth") && document.getElementById("sabMonth").value) || currentMonthISO();
-  var labelBulan = formatMonthLabelIndo(sabYm);
-  var awalEl = document.getElementById("sabSaldoAwal");
-  var hasAwal = awalEl && String(awalEl.value).trim() !== "";
-  var awalVal = hasAwal ? Number(awalEl.value || 0) : null;
-  var rowsSorted = state.waParsedRows.slice().sort(function(a, b) {
-    return String(a.tanggal).localeCompare(String(b.tanggal));
-  });
-
-  var pngUrl = generateAccountingRecapPng({
-    title: "REKAP BUKU KAS SAB ASH SHOLIHIN",
-    periodLabel: labelBulan,
-    saldoAwal: awalVal,
-    rows: rowsSorted,
-    footerNote: "Mohon dicek kembali Pak Mardi (Bendahara SAB). Bila sudah cocok atau ada selisih mohon info."
-  });
-  var fname = "Rekap-SAB-" + sabYm + ".png";
-  openMediaPreviewModal(pngUrl, "Gambar Feedback SAB (" + labelBulan + ")", "Siap dikirim ke WhatsApp Pak Mardi untuk pengecekan ulang", {
-    isGenerated: true,
-    filename: fname
-  });
 }
 
 function exportLaporanFeedbackImage() {
