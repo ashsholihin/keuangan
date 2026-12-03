@@ -2636,6 +2636,8 @@ function generateDepotDailyWaText() {
 function extractDriveFileId(url) {
   if (!url) return "";
   var s = String(url).trim();
+  if (s.indexOf("data:") === 0 || s.indexOf("blob:") === 0) return "";
+  if (!/^(?:https?:)?\/\/(?:drive|docs)\.google\.com\//i.test(s)) return "";
   var m = s.match(/\/d\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
   return m ? m[1] : "";
 }
