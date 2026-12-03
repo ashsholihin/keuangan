@@ -426,6 +426,9 @@ async function loadDashboard() {
     document.querySelectorAll(".ambulance-only").forEach(function(el) {
       el.classList.toggle("hidden", !isAmbulance);
     });
+    document.querySelectorAll(".bendahara-or-amb").forEach(function(el) {
+      el.classList.toggle("hidden", !(isBendahara || isAmbulance));
+    });
     document.querySelectorAll(".standard-unit-only").forEach(function(el) {
       el.classList.toggle("hidden", isDepot || isAmbulance);
     });
@@ -785,10 +788,12 @@ function renderAll() {
   if (state.user.unit === "Ambulance") {
     renderAmbSection();
   }
+  if (state.user.role === "bendahara" || state.user.unit === "Ambulance") {
+    renderBendAmbLog();
+  }
   if (state.user.role === "bendahara") {
     renderPenerima();
     renderSettings();
-    renderBendAmbLog();
   }
 }
 
@@ -2641,6 +2646,117 @@ function printSingleReceipt(trxId) {
       "</div>" +
       notaHtml +
     "</div>";
+
+  var docEl = document.getElementById("printOnlyDoc");
+  docEl.innerHTML = html;
+  waitImagesAndPrint(docEl);
+}
+
+function printAmbLaporan(scope) {
+  var ym = (document.getElementById("bendAmbMonth") && document.getElementById("bendAmbMonth").value) || currentMonthISO();
+  var year = ym.slice(0, 4);
+  var isYearly = scope === "yearly";
+  var monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  var ymParts = ym.split("-");
+  var labelPeriode = isYearly
+    ? ("Tahun " + year)
+    : (ymParts.length === 2 ? (monthNames[Number(ymParts[1]) - 1] + " " + ymParts[0]) : ym);
+
+  var rows = (state.logAmbulance || []).filter(function(g) {
+    var tg = String(g.tanggal || "");
+    return isYearly ? tg.slice(0, 4) === year : tg.slice(0, 7) === ym;
+  }).slice().sort(function(a, b) {
+    if (a.tanggal < b.tanggal) return -1;
+    if (a.tanggal > b.tanggal) return 1;
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  var counts = {};
+  var countSosial = 0;
+  var countPasien = 0;
+  var fotoItems = [];
+  rows.forEach(function(g) {
+    var jg = g.jenis_giat || "Antar Pasien";
+    counts[jg] = (counts[jg] || 0) + 1;
+    if (/sosial|dakwah/i.test(jg)) countSosial++;
+    else countPasien++;
+    if (g.foto_url) {
+      fotoItems.push({
+        tanggal: formatTanggalIndo(g.tanggal),
+        jenis: jg,
+        ket: (g.asal ? g.asal + " -> " : "") + (g.tujuan || "") + (g.pasien ? " (a.n. " + g.pasien + ")" : ""),
+        url: getDriveImageUrl(g.foto_url)
+      });
+    }
+  });
+
+  var totalKm = 0;
+  (state.kmAmbulance || []).forEach(function(k) {
+    var kb = String(k.bulan || "").slice(0, 7);
+    if (isYearly ? kb.slice(0, 4) === year : kb === ym) {
+      totalKm += Number(k.total_km || 0);
+    }
+  });
+
+  var tbodyHtml = "";
+  rows.forEach(function(g, idx) {
+    var rute = g.asal ? (escapeHtml(g.asal) + " &rarr; " + escapeHtml(g.tujuan)) : escapeHtml(g.tujuan || "-");
+    var pasienStr = g.pasien ? (escapeHtml(g.pasien) + (g.alamat ? " (" + escapeHtml(g.alamat) + ")" : "")) : "-";
+    tbodyHtml +=
+      "<tr>" +
+        '<td style="text-align:center;">' + (idx + 1) + "</td>" +
+        '<td style="white-space:nowrap;">' + escapeHtml(formatTanggalIndo(g.tanggal)) + "</td>" +
+        "<td>" + escapeHtml(g.jenis_giat || "-") + "</td>" +
+        "<td>" + rute + "</td>" +
+        "<td>" + pasienStr + "</td>" +
+        "<td>" + escapeHtml(g.keterangan || "-") + "</td>" +
+      "</tr>";
+  });
+
+  var rekapList = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; }).map(function(k) {
+    return escapeHtml(k) + ": <strong>" + counts[k] + "x</strong>";
+  }).join(" &nbsp;&bull;&nbsp; ");
+
+  var includeFotos = document.getElementById("chkPrintAmbFotos") && document.getElementById("chkPrintAmbFotos").checked;
+  var namaYayasan = (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN) || "Yayasan Ash Shalihin";
+
+  var html =
+    '<div class="print-header">' +
+      '<h2 style="font-size:16px; margin-bottom:2px;">' + escapeHtml(namaYayasan.toUpperCase()) + "</h2>" +
+      '<div style="font-size:12px; color:#475569;">Laporan Layanan Ambulance Ash Shalihin &bull; Periode: <strong>' + escapeHtml(labelPeriode) + "</strong> &bull; Dicetak: " + escapeHtml(formatTanggalIndo(todayISO())) + "</div>" +
+    "</div>" +
+    '<div class="print-kpi-row">' +
+      '<div class="print-kpi"><div class="print-kpi-label">Total Giat</div><div class="print-kpi-val text-blue">' + rows.length + " kali</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Layanan Pasien</div><div class="print-kpi-val text-green">' + countPasien + " kali</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Giat Sosial / Dakwah</div><div class="print-kpi-val">' + countSosial + " kali</div></div>" +
+      '<div class="print-kpi"><div class="print-kpi-label">Jarak Tempuh</div><div class="print-kpi-val">' + totalKm.toLocaleString("id-ID") + " km</div></div>" +
+    "</div>" +
+    (rekapList ? '<div style="font-size:11.5px; margin-bottom:10px; padding:6px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;"><strong>Rincian Kategori:</strong> ' + rekapList + "</div>" : "") +
+    "<table>" +
+      "<thead><tr>" +
+        '<th style="width:32px; text-align:center;">No</th><th>Tanggal</th><th>Jenis Giat</th><th>Rute / Lokasi</th><th>Pasien &amp; Alamat</th><th>Keterangan</th>' +
+      "</tr></thead>" +
+      "<tbody>" + (tbodyHtml || '<tr><td colspan="6" style="text-align:center;">Belum ada catatan giat pada periode ini.</td></tr>') + "</tbody>" +
+    "</table>" +
+    '<div class="print-sign-grid">' +
+      '<div class="print-sign-box">Mengetahui,<br>Bendahara Umum Yayasan<div class="print-sign-space"></div>( ________________________ )</div>' +
+      '<div class="print-sign-box">Dicatat oleh,<br>Penanggung Jawab Ambulance<div class="print-sign-space"></div>( ' + escapeHtml(state.user ? state.user.nama : "PJ Ambulance") + " )</div>" +
+    "</div>";
+
+  if (includeFotos && fotoItems.length) {
+    html += '<div class="print-page-break"></div>';
+    html += '<div class="print-header"><h2 style="font-size:15px;">LAMPIRAN FOTO DOKUMENTASI GIAT AMBULANCE</h2><div style="font-size:11.5px; color:#475569;">Periode: ' + escapeHtml(labelPeriode) + " (" + fotoItems.length + " foto)</div></div>";
+    html += '<div class="print-nota-grid">';
+    fotoItems.forEach(function(item, idx) {
+      html +=
+        '<div class="print-nota-card">' +
+          '<div style="font-size:11px; font-weight:700;">' + (idx + 1) + ". " + escapeHtml(item.tanggal) + " &bull; " + escapeHtml(item.jenis) + "</div>" +
+          '<div style="font-size:11px; color:#475569;">' + escapeHtml(item.ket) + "</div>" +
+          '<img src="' + escapeHtml(item.url) + '" alt="Foto Giat">' +
+        "</div>";
+    });
+    html += "</div>";
+  }
 
   var docEl = document.getElementById("printOnlyDoc");
   docEl.innerHTML = html;

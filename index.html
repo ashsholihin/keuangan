@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261203s">
+  <link rel="stylesheet" href="style.css?v=20261203t">
 </head>
 <body>
 
@@ -781,7 +781,7 @@
 
       <!-- TAB 3: RIWAYAT & VERIFIKASI -->
       <section id="tabRiwayat" class="tab-panel hidden">
-        <div class="jenis-switch bendahara-only hidden no-print" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
+        <div class="jenis-switch bendahara-or-amb hidden no-print" style="grid-template-columns:1fr 1fr; margin-bottom:12px;">
           <div class="jenis-opt active-masuk" id="lapOptKeuangan" onclick="setLaporanView('keuangan')">
             <i class="fa-solid fa-file-invoice"></i> Transaksi Kas
           </div>
@@ -797,6 +797,19 @@
               <input type="month" id="bendAmbMonth" onchange="renderBendAmbLog()" style="width:auto; min-height:34px; padding:4px 8px; font-size:13px;">
               <button type="button" class="btn btn-dark btn-sm" onclick="generateAmbWaText('bendAmbMonth', 'bendAmbWaOutput')">
                 <i class="fa-brands fa-whatsapp"></i> Salin WA
+              </button>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; cursor:pointer;">
+              <input type="checkbox" id="chkPrintAmbFotos" style="width:auto; min-height:auto;"> Sertakan Foto
+            </label>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-blue btn-sm" onclick="printAmbLaporan('monthly')">
+                <i class="fa-solid fa-print"></i> Cetak Bulanan
+              </button>
+              <button type="button" class="btn btn-dark btn-sm" onclick="printAmbLaporan('yearly')">
+                <i class="fa-solid fa-print"></i> Cetak Tahunan
               </button>
             </div>
           </div>
@@ -1163,7 +1176,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261203s"></script>
-  <script src="app.js?v=20261203s"></script>
+  <script src="config.js?v=20261203t"></script>
+  <script src="app.js?v=20261203t"></script>
 </body>
 </html>
