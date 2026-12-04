@@ -35,6 +35,7 @@ var state = {
   transaksi: [],
   logAmbulance: [],
   kmAmbulance: [],
+  logAktivitas: [],
   penerima: [],
   users: [],
   units: [],
@@ -490,6 +491,7 @@ async function loadDashboard() {
       k.bulan = String(k.bulan || "").slice(0, 7);
       return k;
     });
+    state.logAktivitas = data.log_aktivitas || [];
     state.penerima = data.penerima || [];
     state.users = data.users || [];
     state.units = data.units || [];
@@ -592,16 +594,22 @@ function populateSelects() {
   var isBendahara = state.user.role === "bendahara";
   var unitSel = document.getElementById("trxUnit");
   var filterUnit = document.getElementById("filterTrxUnit");
+  var filterLogUnit = document.getElementById("filterLogUnit");
 
   unitSel.innerHTML = "";
   filterUnit.innerHTML = '<option value="">Semua Unit</option>';
+  if (filterLogUnit) filterLogUnit.innerHTML = '<option value="">Semua Unit</option>';
 
   var unitOptions = isBendahara ? state.units : [state.user.unit];
   unitOptions.forEach(function(u) {
     unitSel.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + '</option>');
     filterUnit.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + '</option>');
+    if (filterLogUnit) {
+      filterLogUnit.insertAdjacentHTML("beforeend", '<option value="' + escapeHtml(u) + '">' + escapeHtml(u) + '</option>');
+    }
   });
   if (!isBendahara) filterUnit.value = "";
+  if (filterLogUnit && !isBendahara) filterLogUnit.value = "";
 
   var sumberSel = document.getElementById("trxDompetSumber");
   var tujuanSel = document.getElementById("trxDompetTujuan");
@@ -682,6 +690,7 @@ function populateSelects() {
   }
 
   populateMonthSelect("filterTrxMonth", currentMonthISO(), true);
+  populateMonthSelect("filterLogMonth", "", true);
   populateMonthSelect("depotWaMonth", currentMonthISO(), false);
   populateMonthSelect("ambFilterMonth", currentMonthISO(), false);
   populateMonthSelect("bendAmbMonth", currentMonthISO(), false);
@@ -897,6 +906,81 @@ async function handleAddTransaksi(e) {
   }
 }
 
+function getLogAksiBadgeClass(aksi) {
+  var a = String(aksi || "").toLowerCase();
+  if (a.indexOf("hapus") !== -1) return "badge-log-del";
+  if (a.indexOf("edit") !== -1 || a.indexOf("saldo awal") !== -1 || a.indexOf("ubah") !== -1) return "badge-log-edit";
+  if (a.indexOf("verifikasi") !== -1 || a.indexOf("approve") !== -1) return "badge-log-verify";
+  if (a.indexOf("tambah") !== -1 || a.indexOf("import") !== -1 || a.indexOf("simpan") !== -1) return "badge-log-add";
+  return "badge-log-setting";
+}
+
+function renderLogAktivitas() {
+  var listEl = document.getElementById("logAktivitasList");
+  if (!listEl) return;
+
+  var q = String((document.getElementById("filterLogSearch") && document.getElementById("filterLogSearch").value) || "").trim().toLowerCase();
+  var aksiFilter = (document.getElementById("filterLogAksi") && document.getElementById("filterLogAksi").value) || "";
+  var unitFilter = (document.getElementById("filterLogUnit") && document.getElementById("filterLogUnit").value) || "";
+  var ymFilter = (document.getElementById("filterLogMonth") && document.getElementById("filterLogMonth").value) || "";
+
+  var allLogs = state.logAktivitas || [];
+  var filtered = allLogs.filter(function(l) {
+    if (aksiFilter && String(l.aksi || "") !== aksiFilter) return false;
+    if (unitFilter && String(l.unit || "") !== unitFilter) return false;
+    if (ymFilter && String(l.waktu || "").slice(0, 7) !== ymFilter) return false;
+    if (q) {
+      var hay = [
+        l.waktu, l.username, l.nama_user, l.unit, l.aksi, l.target_id, l.ringkasan, l.detail
+      ].join(" ").toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+
+  var countEl = document.getElementById("logAktivitasCount");
+  if (countEl) {
+    countEl.textContent = filtered.length + " dari " + allLogs.length + " aktivitas";
+  }
+
+  if (!filtered.length) {
+    listEl.innerHTML =
+      '<div class="empty-state" style="padding:24px 12px;">' +
+      (allLogs.length
+        ? "Tidak ada log aktivitas yang cocok dengan filter."
+        : "Belum ada catatan log aktivitas. Setiap input, edit, hapus, verifikasi, dan perubahan saldo awal berikutnya akan otomatis tercatat di sini.") +
+      "</div>";
+    return;
+  }
+
+  var html = "";
+  filtered.forEach(function(l) {
+    var badgeCls = getLogAksiBadgeClass(l.aksi);
+    var detailHtml = l.detail
+      ? '<div class="audit-log-detail">' + escapeHtml(String(l.detail)).replace(/\n/g, "<br>") + "</div>"
+      : "";
+    var actor = escapeHtml(l.nama_user || l.username || "-") +
+      (l.username ? ' <span class="audit-log-user">@' + escapeHtml(l.username) + "</span>" : "");
+    html +=
+      '<div class="audit-log-item">' +
+        '<div class="audit-log-head">' +
+          '<div class="audit-log-badges">' +
+            '<span class="badge ' + badgeCls + '">' + escapeHtml(l.aksi || "Aktivitas") + "</span>" +
+            (l.unit ? '<span class="audit-log-unit">' + escapeHtml(l.unit) + "</span>" : "") +
+          "</div>" +
+          '<div class="audit-log-time">' + escapeHtml(String(l.waktu || "-")) + "</div>" +
+        "</div>" +
+        '<div class="audit-log-summary">' + escapeHtml(l.ringkasan || "-") + "</div>" +
+        detailHtml +
+        '<div class="audit-log-meta">' +
+          '<span><i class="fa-solid fa-user"></i> ' + actor + "</span>" +
+          (l.target_id ? '<span>ID: <code>' + escapeHtml(l.target_id) + "</code></span>" : "") +
+        "</div>" +
+      "</div>";
+  });
+  listEl.innerHTML = html;
+}
+
 function renderAll() {
   var pendingCount = state.transaksi.filter(function(t) { return t.status === "Pending"; }).length;
   var badge = document.getElementById("pendingCountBadge");
@@ -905,6 +989,7 @@ function renderAll() {
 
   renderRingkasan();
   renderRiwayat();
+  renderLogAktivitas();
   if (state.user.unit === "Depot Air") {
     renderDepotSection();
   }

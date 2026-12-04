@@ -18,6 +18,7 @@ var SHEET_PENERIMA = "Penerima_Bantuan";
 var SHEET_REKAP = "Rekap_Otomatis";
 var SHEET_AMBULANCE = "Log_Ambulance";
 var SHEET_KM_AMBULANCE = "Km_Ambulance";
+var SHEET_LOG_AKTIVITAS = "Log_Aktivitas";
 var DRIVE_FOLDER_NAME = "Bukti_Keuangan_Yayasan";
 
 var DEFAULT_UNITS = [
@@ -125,9 +126,10 @@ function setupSpreadsheet() {
     formatHeader(sPen, 6);
   }
 
-  // 5. Sheet Log_Ambulance & Km_Ambulance
+  // 5. Sheet Log_Ambulance, Km_Ambulance, & Log_Aktivitas
   ensureAmbulanceSheet(ss);
   ensureKmAmbulanceSheet(ss);
+  ensureLogAktivitasSheet(ss);
 
   // 6. Sheet Rekap_Otomatis (dinamis mengikuti jumlah dompet)
   rebuildRekapSheet(ss);
@@ -188,6 +190,74 @@ function ensureKmAmbulanceSheet(ss) {
     formatHeader(sKm, 8);
   }
   return sKm;
+}
+
+function ensureLogAktivitasSheet(ss) {
+  var sLog = ss.getSheetByName(SHEET_LOG_AKTIVITAS);
+  if (!sLog) {
+    sLog = ss.insertSheet(SHEET_LOG_AKTIVITAS);
+    sLog.appendRow([
+      "id",
+      "waktu",
+      "username",
+      "nama_user",
+      "role",
+      "unit",
+      "aksi",
+      "target_id",
+      "ringkasan",
+      "detail"
+    ]);
+    formatHeader(sLog, 10);
+  }
+  return sLog;
+}
+
+function formatRupiahAudit(val) {
+  var n = Math.round(Number(val || 0));
+  return "Rp " + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function formatTrxAuditText(t) {
+  var domInfo = t.jenis === "Mutasi"
+    ? ((t.dompet_sumber || "-") + " -> " + (t.dompet_tujuan || "-"))
+    : (t.jenis === "Pemasukan" ? (t.dompet_tujuan || "-") : (t.dompet_sumber || "-"));
+  return [
+    t.tanggal || "-",
+    t.jenis || "-",
+    t.unit || "-",
+    formatRupiahAudit(t.nominal),
+    t.kategori || "-",
+    domInfo,
+    t.keterangan || "-"
+  ].join(" | ");
+}
+
+function appendActivityLog(ss, authUser, aksi, unit, targetId, ringkasan, detail) {
+  try {
+    var sheetSs = ss || SpreadsheetApp.getActiveSpreadsheet();
+    var sLog = ensureLogAktivitasSheet(sheetSs);
+    var tz = sheetSs.getSpreadsheetTimeZone();
+    var now = new Date();
+    var waktu = Utilities.formatDate(now, tz, "yyyy-MM-dd HH:mm:ss");
+    var logId = "LOG-" + Utilities.formatDate(now, tz, "yyyyMMddHHmmss") + "-" + Math.floor(100 + Math.random() * 900);
+    var nextRow = sLog.getLastRow() + 1;
+    sLog.getRange(nextRow, 2).setNumberFormat("@");
+    sLog.getRange(nextRow, 1, 1, 10).setValues([[
+      logId,
+      waktu,
+      authUser ? (authUser.username || "") : "",
+      authUser ? (authUser.nama || "") : "",
+      authUser ? (authUser.role || "") : "",
+      unit || (authUser ? (authUser.unit || "") : ""),
+      aksi || "",
+      targetId || "",
+      ringkasan || "",
+      detail || ""
+    ]]);
+  } catch (err) {
+    Logger.log("Log aktivitas gagal: " + err.message);
+  }
 }
 
 function rebuildRekapSheet(ss) {
@@ -353,6 +423,7 @@ function ensureReady() {
   } else {
     if (!ss.getSheetByName(SHEET_AMBULANCE)) ensureAmbulanceSheet(ss);
     if (!ss.getSheetByName(SHEET_KM_AMBULANCE)) ensureKmAmbulanceSheet(ss);
+    if (!ss.getSheetByName(SHEET_LOG_AKTIVITAS)) ensureLogAktivitasSheet(ss);
     if (!ss.getSheetByName("Rumah Tahfidz")) ensureRumahTahfidzSetup(ss);
   }
 }
@@ -554,6 +625,13 @@ function doPost(e) {
       var hasGeminiKey = authUser.role === "bendahara"
         ? !!PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY")
         : false;
+      var logAktivitas = sheetToObjects(SHEET_LOG_AKTIVITAS);
+      if (authUser.role !== "bendahara") {
+        logAktivitas = logAktivitas.filter(function(l) {
+          return l.unit === authUser.unit || l.username === authUser.username;
+        });
+      }
+      logAktivitas = logAktivitas.slice().reverse().slice(0, 500);
 
       return jsonResponse({
         ok: true,
@@ -563,6 +641,7 @@ function doPost(e) {
         transaksi: transaksi,
         log_ambulance: logAmbulance,
         km_ambulance: kmAmbulance,
+        log_aktivitas: logAktivitas,
         penerima: penerima,
         users: users,
         units: DEFAULT_UNITS,
@@ -588,6 +667,24 @@ function doPost(e) {
       }
 
       ssTrx.getSheetByName(SHEET_TRANSAKSI).appendRow(built.row);
+      appendActivityLog(
+        ssTrx,
+        authUser,
+        "Tambah Transaksi",
+        built.unit,
+        id,
+        (built.row[3] || "") + " " + built.unit + " " + formatRupiahAudit(built.row[8]) + " (" + (built.row[9] || "-") + ")",
+        formatTrxAuditText({
+          tanggal: built.row[2],
+          jenis: built.row[3],
+          unit: built.row[4],
+          kategori: built.row[5],
+          dompet_sumber: built.row[6],
+          dompet_tujuan: built.row[7],
+          nominal: built.row[8],
+          keterangan: built.row[9]
+        }) + " | Status: " + built.status
+      );
       return jsonResponse({ ok: true, id: id, status: built.status });
     }
 
@@ -603,6 +700,9 @@ function doPost(e) {
       var baseStamp = Utilities.formatDate(nowBatch, tzBatch, "yyyyMMddHHmmss");
       var rowsToInsert = [];
       var lastStatus = "";
+      var batchUnits = {};
+      var batchIn = 0;
+      var batchOut = 0;
 
       for (var b = 0; b < items.length; b++) {
         var rowId = "TRX-" + baseStamp + "-" + ("0" + (b + 1)).slice(-2) + "-" + Math.floor(10 + Math.random() * 90);
@@ -610,6 +710,9 @@ function doPost(e) {
         if (resBuilt.error) continue;
         rowsToInsert.push(resBuilt.row);
         lastStatus = resBuilt.status;
+        batchUnits[resBuilt.unit] = true;
+        if (resBuilt.row[3] === "Pemasukan") batchIn += Number(resBuilt.row[8] || 0);
+        else if (resBuilt.row[3] === "Pengeluaran") batchOut += Number(resBuilt.row[8] || 0);
       }
 
       if (!rowsToInsert.length) {
@@ -618,6 +721,17 @@ function doPost(e) {
 
       var sTrxBatch = ssBatch.getSheetByName(SHEET_TRANSAKSI);
       sTrxBatch.getRange(sTrxBatch.getLastRow() + 1, 1, rowsToInsert.length, 15).setValues(rowsToInsert);
+      var unitKeys = Object.keys(batchUnits);
+      var batchUnitLabel = unitKeys.length === 1 ? unitKeys[0] : (unitKeys.join(", ") || authUser.unit);
+      appendActivityLog(
+        ssBatch,
+        authUser,
+        "Import Batch",
+        unitKeys.length === 1 ? unitKeys[0] : "SEMUA",
+        rowsToInsert[0][0] + " (+" + (rowsToInsert.length - 1) + ")",
+        "Import " + rowsToInsert.length + " transaksi (" + batchUnitLabel + ")",
+        "Masuk: " + formatRupiahAudit(batchIn) + " | Keluar: " + formatRupiahAudit(batchOut) + " | Status: " + lastStatus
+      );
       return jsonResponse({ ok: true, count: rowsToInsert.length, status: lastStatus });
     }
 
@@ -631,11 +745,22 @@ function doPost(e) {
         return jsonResponse({ ok: false, error: "Status tidak valid." });
       }
       var rows = sheetToObjects(SHEET_TRANSAKSI);
-      var sTrx = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
+      var ssVer = SpreadsheetApp.getActiveSpreadsheet();
+      var sTrx = ssVer.getSheetByName(SHEET_TRANSAKSI);
       for (var i = 0; i < rows.length; i++) {
         if (rows[i].id === trxId) {
+          var prevSt = rows[i].status || "Pending";
           sTrx.getRange(rows[i]._row, 13).setValue(newStatus);
           sTrx.getRange(rows[i]._row, 15).setValue(newStatus === "Pending" ? "" : authUser.nama);
+          appendActivityLog(
+            ssVer,
+            authUser,
+            "Verifikasi Transaksi",
+            rows[i].unit,
+            trxId,
+            "Status " + trxId + ": " + prevSt + " -> " + newStatus,
+            formatTrxAuditText(rows[i])
+          );
           return jsonResponse({ ok: true });
         }
       }
@@ -654,9 +779,11 @@ function doPost(e) {
       for (var ti = 0; ti < targetIds.length; ti++) {
         idMap[String(targetIds[ti])] = true;
       }
-      var sTrxAll = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
+      var ssApr = SpreadsheetApp.getActiveSpreadsheet();
+      var sTrxAll = ssApr.getSheetByName(SHEET_TRANSAKSI);
       var allVals = sTrxAll.getDataRange().getValues();
       var approvedCount = 0;
+      var aprUnits = {};
       for (var rIdx = 1; rIdx < allVals.length; rIdx++) {
         var rId = String(allVals[rIdx][0] || "");
         var rStatus = String(allVals[rIdx][12] || "");
@@ -664,10 +791,21 @@ function doPost(e) {
           allVals[rIdx][12] = "Disetujui";
           allVals[rIdx][14] = authUser.nama;
           approvedCount++;
+          aprUnits[String(allVals[rIdx][4] || "")] = true;
         }
       }
       if (approvedCount > 0) {
         sTrxAll.getRange(1, 1, allVals.length, allVals[0].length).setValues(allVals);
+        var aprUnitList = Object.keys(aprUnits).filter(Boolean);
+        appendActivityLog(
+          ssApr,
+          authUser,
+          "Approve Massal",
+          aprUnitList.length === 1 ? aprUnitList[0] : "SEMUA",
+          "BATCH-" + approvedCount,
+          "Menyetujui massal " + approvedCount + " transaksi Pending",
+          "Unit: " + (aprUnitList.join(", ") || "-")
+        );
       }
       return jsonResponse({ ok: true, count: approvedCount });
     }
@@ -719,6 +857,24 @@ function doPost(e) {
           }
           sTrxUpd.getRange(cur._row, 3, 1, 11).setValues([builtUpd.row.slice(2, 13)]);
           sTrxUpd.getRange(cur._row, 15).setValue(builtUpd.row[14]);
+          appendActivityLog(
+            SpreadsheetApp.getActiveSpreadsheet(),
+            authUser,
+            "Edit Transaksi",
+            builtUpd.unit,
+            cur.id,
+            "Edit " + cur.id + ": " + formatRupiahAudit(cur.nominal) + " -> " + formatRupiahAudit(builtUpd.row[8]) + " (" + (builtUpd.row[9] || "-") + ")",
+            "Sebelum: " + formatTrxAuditText(cur) + "\nSesudah: " + formatTrxAuditText({
+              tanggal: builtUpd.row[2],
+              jenis: builtUpd.row[3],
+              unit: builtUpd.row[4],
+              kategori: builtUpd.row[5],
+              dompet_sumber: builtUpd.row[6],
+              dompet_tujuan: builtUpd.row[7],
+              nominal: builtUpd.row[8],
+              keterangan: builtUpd.row[9]
+            })
+          );
           return jsonResponse({ ok: true, id: cur.id });
         }
       }
@@ -728,7 +884,8 @@ function doPost(e) {
     if (action === "deleteTransaksi") {
       var delId = body.id;
       var trxRows = sheetToObjects(SHEET_TRANSAKSI);
-      var sTrxDel = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_TRANSAKSI);
+      var ssDel = SpreadsheetApp.getActiveSpreadsheet();
+      var sTrxDel = ssDel.getSheetByName(SHEET_TRANSAKSI);
       for (var d = 0; d < trxRows.length; d++) {
         if (trxRows[d].id === delId) {
           if (String(trxRows[d].status) === "Disetujui") {
@@ -740,7 +897,17 @@ function doPost(e) {
           if (!canDelete) {
             return jsonResponse({ ok: false, error: "Anda tidak berhak menghapus transaksi ini." });
           }
-          sTrxDel.deleteRow(trxRows[d]._row);
+          var delTarget = trxRows[d];
+          sTrxDel.deleteRow(delTarget._row);
+          appendActivityLog(
+            ssDel,
+            authUser,
+            "Hapus Transaksi",
+            delTarget.unit,
+            delId,
+            "Hapus " + delTarget.jenis + " " + delTarget.unit + " " + formatRupiahAudit(delTarget.nominal) + " (" + (delTarget.keterangan || "-") + ")",
+            "Data terhapus: " + formatTrxAuditText(delTarget) + " | Status: " + (delTarget.status || "-")
+          );
           return jsonResponse({ ok: true });
         }
       }
@@ -765,6 +932,15 @@ function doPost(e) {
         Number(pen.nominal_rutin || 0),
         "YA"
       ]);
+      appendActivityLog(
+        SpreadsheetApp.getActiveSpreadsheet(),
+        authUser,
+        "Tambah Penerima",
+        pen.program,
+        penId,
+        "Tambah penerima " + pen.program + ": " + pen.nama + " (" + formatRupiahAudit(pen.nominal_rutin || 0) + ")",
+        pen.keterangan || ""
+      );
       return jsonResponse({ ok: true, id: penId });
     }
 
@@ -773,11 +949,21 @@ function doPost(e) {
         return jsonResponse({ ok: false, error: "Akses ditolak." });
       }
       var pRows = sheetToObjects(SHEET_PENERIMA);
-      var sPenToggle = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_PENERIMA);
+      var ssPenT = SpreadsheetApp.getActiveSpreadsheet();
+      var sPenToggle = ssPenT.getSheetByName(SHEET_PENERIMA);
       for (var k = 0; k < pRows.length; k++) {
         if (pRows[k].id === body.id) {
           var nextVal = String(pRows[k].aktif).toUpperCase() === "YA" ? "TIDAK" : "YA";
           sPenToggle.getRange(pRows[k]._row, 6).setValue(nextVal);
+          appendActivityLog(
+            ssPenT,
+            authUser,
+            "Ubah Status Penerima",
+            pRows[k].program,
+            body.id,
+            pRows[k].nama + ": " + (pRows[k].aktif || "YA") + " -> " + nextVal,
+            "Program: " + pRows[k].program
+          );
           return jsonResponse({ ok: true, aktif: nextVal });
         }
       }
@@ -798,17 +984,29 @@ function doPost(e) {
           return jsonResponse({ ok: false, error: "Username sudah digunakan." });
         }
       }
-      var sUsers = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_USERS);
+      var ssUsrAdd = SpreadsheetApp.getActiveSpreadsheet();
+      var sUsers = ssUsrAdd.getSheetByName(SHEET_USERS);
       var newUid = "USR-" + Math.floor(100 + Math.random() * 900);
+      var newUsrUnit = usr.role === "bendahara" ? "SEMUA" : (usr.unit || "PAUD");
+      var newUsrName = String(usr.username).trim().toLowerCase();
       sUsers.appendRow([
         newUid,
         usr.nama,
-        String(usr.username).trim().toLowerCase(),
+        newUsrName,
         String(usr.pin).trim(),
         usr.role === "bendahara" ? "bendahara" : "pj",
-        usr.role === "bendahara" ? "SEMUA" : (usr.unit || "PAUD"),
+        newUsrUnit,
         "YA"
       ]);
+      appendActivityLog(
+        ssUsrAdd,
+        authUser,
+        "Tambah Akun",
+        newUsrUnit,
+        newUid,
+        "Akun baru: " + usr.nama + " (@" + newUsrName + ", " + newUsrUnit + ")",
+        "Role: " + (usr.role === "bendahara" ? "bendahara" : "pj")
+      );
       return jsonResponse({ ok: true, id: newUid });
     }
 
@@ -817,20 +1015,33 @@ function doPost(e) {
         return jsonResponse({ ok: false, error: "Hanya Bendahara Umum yang dapat mengubah akun." });
       }
       var uRows = sheetToObjects(SHEET_USERS);
-      var sUsersEdit = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_USERS);
+      var ssUsrEdit = SpreadsheetApp.getActiveSpreadsheet();
+      var sUsersEdit = ssUsrEdit.getSheetByName(SHEET_USERS);
       for (var eu = 0; eu < uRows.length; eu++) {
         if (uRows[eu].id === body.id) {
+          var changes = [];
           if (body.pin !== undefined && String(body.pin).trim() !== "") {
             var newPin = String(body.pin).trim();
             if (newPin.length < 4) {
               return jsonResponse({ ok: false, error: "PIN/Password minimal 4 karakter." });
             }
             sUsersEdit.getRange(uRows[eu]._row, 4).setValue(newPin);
+            changes.push("PIN/Password diperbarui");
           }
           if (body.toggleAktif) {
             var nextAktif = String(uRows[eu].aktif).toUpperCase() === "YA" ? "TIDAK" : "YA";
             sUsersEdit.getRange(uRows[eu]._row, 7).setValue(nextAktif);
+            changes.push("Status: " + (uRows[eu].aktif || "YA") + " -> " + nextAktif);
           }
+          appendActivityLog(
+            ssUsrEdit,
+            authUser,
+            "Ubah Akun",
+            uRows[eu].unit,
+            body.id,
+            "Ubah akun @" + uRows[eu].username + " (" + uRows[eu].nama + ")",
+            changes.join(" | ")
+          );
           return jsonResponse({ ok: true });
         }
       }
@@ -842,10 +1053,22 @@ function doPost(e) {
         return jsonResponse({ ok: false, error: "Akses ditolak." });
       }
       var dRows = sheetToObjects(SHEET_DOMPET);
-      var sDom = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_DOMPET);
+      var ssDomUpd = SpreadsheetApp.getActiveSpreadsheet();
+      var sDom = ssDomUpd.getSheetByName(SHEET_DOMPET);
       for (var m = 0; m < dRows.length; m++) {
         if (dRows[m].id === body.id) {
-          sDom.getRange(dRows[m]._row, 4).setValue(Number(body.saldo_awal || 0));
+          var oldSaldo = Number(dRows[m].saldo_awal || 0);
+          var newSaldo = Number(body.saldo_awal || 0);
+          sDom.getRange(dRows[m]._row, 4).setValue(newSaldo);
+          appendActivityLog(
+            ssDomUpd,
+            authUser,
+            "Ubah Saldo Awal",
+            dRows[m].unit_terkait,
+            dRows[m].id,
+            "Saldo Awal " + dRows[m].nama_dompet + ": " + formatRupiahAudit(oldSaldo) + " -> " + formatRupiahAudit(newSaldo),
+            "Dompet: " + dRows[m].nama_dompet + " | Unit Terkait: " + dRows[m].unit_terkait
+          );
           return jsonResponse({ ok: true });
         }
       }
@@ -871,8 +1094,18 @@ function doPost(e) {
       var ssDom = SpreadsheetApp.getActiveSpreadsheet();
       var sDomAdd = ssDom.getSheetByName(SHEET_DOMPET);
       var newDid = "DOM-" + ("0" + (curDom.length + 1)).slice(-2) + "-" + Math.floor(10 + Math.random() * 90);
-      sDomAdd.appendRow([newDid, domNama, domUnit, Number(dom.saldo_awal || 0)]);
+      var domSaldo = Number(dom.saldo_awal || 0);
+      sDomAdd.appendRow([newDid, domNama, domUnit, domSaldo]);
       rebuildRekapSheet(ssDom);
+      appendActivityLog(
+        ssDom,
+        authUser,
+        "Tambah Dompet",
+        domUnit,
+        newDid,
+        "Dompet baru: " + domNama + " (" + domUnit + ") Saldo Awal " + formatRupiahAudit(domSaldo),
+        ""
+      );
       return jsonResponse({ ok: true, id: newDid });
     }
 
@@ -906,6 +1139,15 @@ function doPost(e) {
         authUser.nama,
         fotoUrl
       ]);
+      appendActivityLog(
+        ssAmb,
+        authUser,
+        "Tambah Giat Ambulance",
+        "Ambulance",
+        ambId,
+        gp.tanggal + " | " + (gp.jenis_giat || "") + " (" + (gp.asal || "-") + " -> " + (gp.tujuan || "-") + ")",
+        gp.pasien ? ("Pasien: " + gp.pasien) : (gp.keterangan || "")
+      );
       return jsonResponse({ ok: true, id: ambId });
     }
 
@@ -946,6 +1188,15 @@ function doPost(e) {
       }
       var sAmbBatch = ensureAmbulanceSheet(ssAmbB);
       sAmbBatch.getRange(sAmbBatch.getLastRow() + 1, 1, ambRows.length, 11).setValues(ambRows);
+      appendActivityLog(
+        ssAmbB,
+        authUser,
+        "Import Giat Ambulance",
+        "Ambulance",
+        ambRows[0][0] + " (+" + (ambRows.length - 1) + ")",
+        "Import " + ambRows.length + " giat Ambulance",
+        ""
+      );
       return jsonResponse({ ok: true, count: ambRows.length });
     }
 
@@ -959,7 +1210,8 @@ function doPost(e) {
         return jsonResponse({ ok: false, error: "Tanggal dan jenis giat wajib diisi." });
       }
       var ambUpdRows = sheetToObjects(SHEET_AMBULANCE);
-      var sAmbUpd = ensureAmbulanceSheet(SpreadsheetApp.getActiveSpreadsheet());
+      var ssAmbUpd = SpreadsheetApp.getActiveSpreadsheet();
+      var sAmbUpd = ensureAmbulanceSheet(ssAmbUpd);
       for (var au = 0; au < ambUpdRows.length; au++) {
         if (ambUpdRows[au].id === updAmbId) {
           if (authUser.role !== "bendahara" && authUser.unit !== "Ambulance") {
@@ -978,6 +1230,16 @@ function doPost(e) {
             ug.keterangan || ""
           ]]);
           sAmbUpd.getRange(ambUpdRows[au]._row, 11).setValue(newFotoUrl);
+          appendActivityLog(
+            ssAmbUpd,
+            authUser,
+            "Edit Giat Ambulance",
+            "Ambulance",
+            updAmbId,
+            "Edit giat " + updAmbId + ": " + ug.tanggal + " | " + ug.jenis_giat,
+            "Sebelum: " + ambUpdRows[au].tanggal + " | " + ambUpdRows[au].jenis_giat + " (" + (ambUpdRows[au].asal || "-") + " -> " + (ambUpdRows[au].tujuan || "-") + ")\n" +
+            "Sesudah: " + ug.tanggal + " | " + ug.jenis_giat + " (" + (ug.asal || "-") + " -> " + (ug.tujuan || "-") + ")"
+          );
           return jsonResponse({ ok: true, id: updAmbId });
         }
       }
@@ -990,13 +1252,24 @@ function doPost(e) {
       }
       var delAmbId = body.id;
       var ambList = sheetToObjects(SHEET_AMBULANCE);
-      var sAmbDel = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_AMBULANCE);
+      var ssAmbDel = SpreadsheetApp.getActiveSpreadsheet();
+      var sAmbDel = ssAmbDel.getSheetByName(SHEET_AMBULANCE);
       for (var da = 0; da < ambList.length; da++) {
         if (ambList[da].id === delAmbId) {
           if (authUser.role !== "bendahara" && ambList[da].diinput_oleh !== authUser.nama) {
             return jsonResponse({ ok: false, error: "Anda tidak berhak menghapus log giat ini." });
           }
-          sAmbDel.deleteRow(ambList[da]._row);
+          var ambDelItem = ambList[da];
+          sAmbDel.deleteRow(ambDelItem._row);
+          appendActivityLog(
+            ssAmbDel,
+            authUser,
+            "Hapus Giat Ambulance",
+            "Ambulance",
+            delAmbId,
+            "Hapus giat " + (ambDelItem.tanggal || "-") + " | " + (ambDelItem.jenis_giat || "-"),
+            (ambDelItem.asal || "-") + " -> " + (ambDelItem.tujuan || "-") + (ambDelItem.pasien ? (" | Pasien: " + ambDelItem.pasien) : "")
+          );
           return jsonResponse({ ok: true });
         }
       }
@@ -1034,6 +1307,15 @@ function doPost(e) {
           sKm.getRange(rowIdx, 2).setValue(waktuKm);
           sKm.getRange(rowIdx, 3).setNumberFormat("@").setValue(bulanKm);
           sKm.getRange(rowIdx, 4, 1, 5).setValues([[kmAwal, kmAkhir, totalKm, kmP.catatan || "", authUser.nama]]);
+          appendActivityLog(
+            ssKm,
+            authUser,
+            "Simpan KM Ambulance",
+            "Ambulance",
+            kmRows[kr].id,
+            "Update KM " + bulanKm + ": " + totalKm + " km",
+            "KM Awal: " + kmAwal + " | KM Akhir: " + kmAkhir
+          );
           return jsonResponse({ ok: true, id: kmRows[kr].id, updated: true });
         }
       }
@@ -1051,6 +1333,15 @@ function doPost(e) {
         kmP.catatan || "",
         authUser.nama
       ]]);
+      appendActivityLog(
+        ssKm,
+        authUser,
+        "Simpan KM Ambulance",
+        "Ambulance",
+        newKmId,
+        "Input KM " + bulanKm + ": " + totalKm + " km",
+        "KM Awal: " + kmAwal + " | KM Akhir: " + kmAkhir
+      );
       return jsonResponse({ ok: true, id: newKmId, updated: false });
     }
 
@@ -1060,11 +1351,14 @@ function doPost(e) {
       }
       var newKey = String(body.api_key || "").trim();
       var props = PropertiesService.getScriptProperties();
+      var ssGem = SpreadsheetApp.getActiveSpreadsheet();
       if (!newKey) {
         props.deleteProperty("GEMINI_API_KEY");
+        appendActivityLog(ssGem, authUser, "Pengaturan OCR", "SEMUA", "GEMINI_API_KEY", "Menghapus Gemini API Key OCR", "");
         return jsonResponse({ ok: true, has_gemini_key: false });
       }
       props.setProperty("GEMINI_API_KEY", newKey);
+      appendActivityLog(ssGem, authUser, "Pengaturan OCR", "SEMUA", "GEMINI_API_KEY", "Memperbarui Gemini API Key OCR", "");
       return jsonResponse({ ok: true, has_gemini_key: true });
     }
 

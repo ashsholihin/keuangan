@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261204a">
+  <link rel="stylesheet" href="style.css?v=20261204b">
 </head>
 <body>
 
@@ -127,6 +127,9 @@
         <button class="tab-btn" data-tab="tabRiwayat" onclick="switchTab('tabRiwayat', this)">
           <i class="fa-solid fa-file-invoice"></i> Laporan
           <span id="pendingCountBadge" class="badge badge-pending hidden">0</span>
+        </button>
+        <button class="tab-btn" data-tab="tabAktivitas" onclick="switchTab('tabAktivitas', this)">
+          <i class="fa-solid fa-clock-rotate-left"></i> Log
         </button>
         <button class="tab-btn depot-only hidden" data-tab="tabDepotSetor" onclick="switchTab('tabDepotSetor', this)">
           <i class="fa-solid fa-building-columns"></i> Setor
@@ -1152,6 +1155,48 @@
           </div>
         </div>
       </section>
+
+      <!-- TAB 6: LOG AKTIVITAS (AUDIT TRAIL) -->
+      <section id="tabAktivitas" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-clock-rotate-left text-blue"></i> Log Aktivitas</h2>
+            <span id="logAktivitasCount" style="font-size:12px; color:var(--muted);">0 aktivitas</span>
+          </div>
+
+          <div class="filter-bar" style="margin-bottom:12px;">
+            <input type="search" id="filterLogSearch" placeholder="Cari pelaku, nominal, keterangan, ID..." oninput="renderLogAktivitas()">
+            <select id="filterLogAksi" onchange="renderLogAktivitas()">
+              <option value="">Semua Aksi</option>
+              <option value="Tambah Transaksi">Tambah Transaksi</option>
+              <option value="Import Batch">Import Batch</option>
+              <option value="Edit Transaksi">Edit Transaksi</option>
+              <option value="Hapus Transaksi">Hapus Transaksi</option>
+              <option value="Verifikasi Transaksi">Verifikasi Transaksi</option>
+              <option value="Approve Massal">Approve Massal</option>
+              <option value="Ubah Saldo Awal">Ubah Saldo Awal</option>
+              <option value="Tambah Dompet">Tambah Dompet</option>
+              <option value="Tambah Akun">Tambah Akun</option>
+              <option value="Ubah Akun">Ubah Akun</option>
+              <option value="Tambah Penerima">Tambah Penerima</option>
+              <option value="Ubah Status Penerima">Ubah Status Penerima</option>
+              <option value="Tambah Giat Ambulance">Tambah Giat Ambulance</option>
+              <option value="Import Giat Ambulance">Import Giat Ambulance</option>
+              <option value="Edit Giat Ambulance">Edit Giat Ambulance</option>
+              <option value="Hapus Giat Ambulance">Hapus Giat Ambulance</option>
+              <option value="Simpan KM Ambulance">Simpan KM Ambulance</option>
+            </select>
+            <select id="filterLogUnit" class="bendahara-only hidden" onchange="renderLogAktivitas()">
+              <option value="">Semua Unit</option>
+            </select>
+            <select id="filterLogMonth" onchange="renderLogAktivitas()">
+              <option value="">Semua Bulan</option>
+            </select>
+          </div>
+
+          <div id="logAktivitasList" class="audit-log-list"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -1352,7 +1397,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261204a"></script>
-  <script src="app.js?v=20261204a"></script>
+  <script src="config.js?v=20261204b"></script>
+  <script src="app.js?v=20261204b"></script>
 </body>
 </html>
