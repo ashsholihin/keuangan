@@ -1638,8 +1638,9 @@ function parseSaldoAwalInput(raw) {
   return isNaN(n) ? NaN : sign * n;
 }
 
-async function saveSaldoAwal(id, btn) {
-  var input = document.getElementById("saldoAwal-" + id);
+async function saveSaldoAwal(id, btn, namaDompet) {
+  var rowEl = btn && btn.closest ? btn.closest("tr") : null;
+  var input = (rowEl && rowEl.querySelector("input")) || document.getElementById("saldoAwal-" + id);
   var saldoVal = parseSaldoAwalInput(input ? input.value : "");
   if (isNaN(saldoVal)) {
     showToast("Masukkan angka saldo awal yang valid (ketik 0 jika nol).");
@@ -1651,8 +1652,12 @@ async function saveSaldoAwal(id, btn) {
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
   }
   try {
-    await apiCall("updateSaldoAwal", { id: id, saldo_awal: saldoVal });
-    showToast("Saldo awal diperbarui menjadi " + formatRp(saldoVal) + ".");
+    await apiCall("updateSaldoAwal", {
+      id: id,
+      nama_dompet: namaDompet || "",
+      saldo_awal: saldoVal
+    });
+    showToast("Saldo awal " + (namaDompet ? namaDompet + " " : "") + "diperbarui menjadi " + formatRp(saldoVal) + ".");
     await loadDashboard();
   } catch (err) {
     showToast(err.message);
@@ -1664,8 +1669,9 @@ async function saveSaldoAwal(id, btn) {
   }
 }
 
-async function saveUserPin(id, username) {
-  var inp = document.getElementById("userPin-" + id);
+async function saveUserPin(id, username, btn) {
+  var rowEl = btn && btn.closest ? btn.closest("tr") : null;
+  var inp = (rowEl && rowEl.querySelector("input")) || document.getElementById("userPin-" + id);
   var newPin = inp ? inp.value.trim() : "";
   if (newPin.length < 4) {
     showToast("PIN / Password baru minimal 4 karakter.");
@@ -1696,29 +1702,29 @@ async function toggleUserAktif(id) {
 
 function renderSettings() {
   var dHtml = "";
-  state.dompet.forEach(function(d) {
+  state.dompet.forEach(function(d, idx) {
     dHtml +=
       "<tr>" +
         '<td data-label="Nama Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
         '<td data-label="Unit Terkait">' + escapeHtml(d.unit_terkait) + "</td>" +
-        '<td data-label="Saldo Awal (Rp)" class="cell-stack"><input type="text" inputmode="numeric" id="saldoAwal-' + escapeHtml(d.id) + '" value="' + Number(d.saldo_awal || 0) + '"></td>' +
-        '<td data-label="Simpan"><button type="button" class="btn btn-dark btn-sm" onclick="saveSaldoAwal(\'' + escapeHtml(d.id) + '\', this)">Simpan</button></td>' +
+        '<td data-label="Saldo Awal (Rp)" class="cell-stack"><input type="text" inputmode="numeric" id="saldoAwal-' + idx + "-" + escapeHtml(d.id) + '" value="' + Number(d.saldo_awal || 0) + '"></td>' +
+        '<td data-label="Simpan"><button type="button" class="btn btn-dark btn-sm" data-dom-id="' + escapeHtml(d.id) + '" data-dom-name="' + escapeHtml(d.nama_dompet) + '" onclick="saveSaldoAwal(this.dataset.domId, this, this.dataset.domName)">Simpan</button></td>' +
       "</tr>";
   });
   document.getElementById("dompetSettingBody").innerHTML = dHtml;
 
   var uHtml = "";
-  state.users.forEach(function(u) {
+  state.users.forEach(function(u, idx) {
     var isAktif = String(u.aktif).toUpperCase() === "YA";
     uHtml +=
       "<tr>" +
         '<td data-label="Nama"><strong>' + escapeHtml(u.nama) + "</strong></td>" +
         '<td data-label="Username"><code>' + escapeHtml(u.username) + "</code></td>" +
         '<td data-label="Role / Unit">' + escapeHtml(u.role === "bendahara" ? "Bendahara Umum" : "PJ " + u.unit) + "</td>" +
-        '<td data-label="PIN / PW Baru" class="cell-stack"><input type="password" id="userPin-' + escapeHtml(u.id) + '" placeholder="Ketik PW baru..."></td>' +
+        '<td data-label="PIN / PW Baru" class="cell-stack"><input type="password" id="userPin-' + idx + "-" + escapeHtml(u.id) + '" placeholder="Ketik PW baru..."></td>' +
         '<td data-label="Status"><span class="badge ' + (isAktif ? "badge-ok" : "badge-tolak") + '">' + (isAktif ? "Aktif" : "Nonaktif") + "</span></td>" +
         '<td data-label="Aksi" style="white-space:nowrap;">' +
-          '<button class="btn btn-dark btn-sm" onclick="saveUserPin(\'' + escapeHtml(u.id) + '\', \'' + escapeHtml(u.username) + '\')">Simpan PW</button> ' +
+          '<button type="button" class="btn btn-dark btn-sm" onclick="saveUserPin(\'' + escapeHtml(u.id) + '\', \'' + escapeHtml(u.username) + '\', this)">Simpan PW</button> ' +
           '<button class="btn btn-outline btn-sm" onclick="toggleUserAktif(\'' + escapeHtml(u.id) + '\')">' + (isAktif ? "Nonaktifkan" : "Aktifkan") + "</button>" +
         "</td>" +
       "</tr>";

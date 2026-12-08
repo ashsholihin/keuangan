@@ -387,6 +387,40 @@ function formatHeaderRow(sheet, row, colCount) {
   range.setFontWeight("bold");
 }
 
+function generateUniqueRowId(rows, prefix, preferredId) {
+  var used = {};
+  for (var i = 0; i < rows.length; i++) {
+    var rid = String(rows[i].id || "").trim();
+    if (rid) used[rid] = true;
+  }
+  if (preferredId && !used[preferredId]) return preferredId;
+  var num = rows.length + 1;
+  while (true) {
+    var cand = prefix + "-" + ("0" + num).slice(-2);
+    if (!used[cand]) return cand;
+    num++;
+  }
+}
+
+function ensureUniqueIdsInRows(sheetName, prefix, rows) {
+  var seen = {};
+  var s = null;
+  for (var i = 0; i < rows.length; i++) {
+    var curId = String(rows[i].id || "").trim();
+    if (!curId || seen[curId]) {
+      if (!s) s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+      var newId = generateUniqueRowId(rows, prefix, "");
+      rows[i].id = newId;
+      seen[newId] = true;
+      if (s && rows[i]._row) {
+        s.getRange(rows[i]._row, 1).setValue(newId);
+      }
+    } else {
+      seen[curId] = true;
+    }
+  }
+}
+
 function ensureRumahTahfidzSetup(ss) {
   var sDom = ss.getSheetByName(SHEET_DOMPET);
   if (sDom) {
@@ -396,7 +430,8 @@ function ensureRumahTahfidzSetup(ss) {
         String(d.nama_dompet || "").trim().toLowerCase() === "kas tunai rumah tahfidz";
     });
     if (!hasDom) {
-      sDom.appendRow(["DOM-08", "Kas Tunai Rumah Tahfidz", "Rumah Tahfidz", 0]);
+      var domId = generateUniqueRowId(domList, "DOM", "DOM-08");
+      sDom.appendRow([domId, "Kas Tunai Rumah Tahfidz", "Rumah Tahfidz", 0]);
     }
   }
 
@@ -408,7 +443,8 @@ function ensureRumahTahfidzSetup(ss) {
         String(u.username || "").trim().toLowerCase() === "tahfidz";
     });
     if (!hasUser) {
-      sUsers.appendRow(["USR-07", "PJ Rumah Tahfidz", "tahfidz", "123456", "pj", "Rumah Tahfidz", "YA"]);
+      var usrId = generateUniqueRowId(userList, "USR", "USR-07");
+      sUsers.appendRow([usrId, "PJ Rumah Tahfidz", "tahfidz", "123456", "pj", "Rumah Tahfidz", "YA"]);
     }
   }
 
@@ -586,6 +622,7 @@ function doPost(e) {
 
     if (action === "getDashboard") {
       var dompet = sheetToObjects(SHEET_DOMPET);
+      ensureUniqueIdsInRows(SHEET_DOMPET, "DOM", dompet);
       var transaksi = sheetToObjects(SHEET_TRANSAKSI);
       var penerima = sheetToObjects(SHEET_PENERIMA);
       var users = [];
@@ -607,7 +644,9 @@ function doPost(e) {
         penerima = [];
       } else {
         // Bendahara mendapat daftar user (tanpa menampilkan PIN secara gamblang kecuali untuk edit)
-        users = sheetToObjects(SHEET_USERS).map(function(u) {
+        var rawUsers = sheetToObjects(SHEET_USERS);
+        ensureUniqueIdsInRows(SHEET_USERS, "USR", rawUsers);
+        users = rawUsers.map(function(u) {
           return {
             id: u.id,
             nama: u.nama,
@@ -1056,22 +1095,38 @@ function doPost(e) {
       var ssDomUpd = SpreadsheetApp.getActiveSpreadsheet();
       var sDom = ssDomUpd.getSheetByName(SHEET_DOMPET);
       var targetDomId = String(body.id || "").trim();
+      var targetDomNama = String(body.nama_dompet || "").trim();
+      var matchedDom = null;
       for (var m = 0; m < dRows.length; m++) {
-        if (String(dRows[m].id || "").trim() === targetDomId) {
-          var oldSaldo = Number(dRows[m].saldo_awal || 0);
-          var newSaldo = Number(body.saldo_awal || 0);
-          sDom.getRange(dRows[m]._row, 4).setValue(newSaldo);
-          appendActivityLog(
-            ssDomUpd,
-            authUser,
-            "Ubah Saldo Awal",
-            dRows[m].unit_terkait,
-            dRows[m].id,
-            "Saldo Awal " + dRows[m].nama_dompet + ": " + formatRupiahAudit(oldSaldo) + " -> " + formatRupiahAudit(newSaldo),
-            "Dompet: " + dRows[m].nama_dompet + " | Unit Terkait: " + dRows[m].unit_terkait
-          );
-          return jsonResponse({ ok: true, saldo_awal: newSaldo });
+        var rowIdMatch = String(dRows[m].id || "").trim() === targetDomId;
+        var rowNamaMatch = targetDomNama && String(dRows[m].nama_dompet || "").trim() === targetDomNama;
+        if (targetDomNama ? (rowIdMatch && rowNamaMatch) : rowIdMatch) {
+          matchedDom = dRows[m];
+          break;
         }
+      }
+      if (!matchedDom && targetDomNama) {
+        for (var m2 = 0; m2 < dRows.length; m2++) {
+          if (String(dRows[m2].nama_dompet || "").trim() === targetDomNama) {
+            matchedDom = dRows[m2];
+            break;
+          }
+        }
+      }
+      if (matchedDom) {
+        var oldSaldo = Number(matchedDom.saldo_awal || 0);
+        var newSaldo = Number(body.saldo_awal || 0);
+        sDom.getRange(matchedDom._row, 4).setValue(newSaldo);
+        appendActivityLog(
+          ssDomUpd,
+          authUser,
+          "Ubah Saldo Awal",
+          matchedDom.unit_terkait,
+          matchedDom.id,
+          "Saldo Awal " + matchedDom.nama_dompet + ": " + formatRupiahAudit(oldSaldo) + " -> " + formatRupiahAudit(newSaldo),
+          "Dompet: " + matchedDom.nama_dompet + " | Unit Terkait: " + matchedDom.unit_terkait
+        );
+        return jsonResponse({ ok: true, saldo_awal: newSaldo });
       }
       return jsonResponse({ ok: false, error: "Dompet tidak ditemukan." });
     }
