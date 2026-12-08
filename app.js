@@ -610,6 +610,8 @@ function populateSelects() {
   });
   if (!isBendahara) filterUnit.value = "";
   if (filterLogUnit && !isBendahara) filterLogUnit.value = "";
+  var wrapUnit = unitSel && unitSel.closest ? unitSel.closest(".form-group") : null;
+  if (wrapUnit) wrapUnit.classList.toggle("hidden", !isBendahara && unitOptions.length <= 1);
 
   var sumberSel = document.getElementById("trxDompetSumber");
   var tujuanSel = document.getElementById("trxDompetTujuan");
@@ -725,26 +727,30 @@ function setJenis(jenis) {
   var wrapSumber = document.getElementById("wrapDompetSumber");
   var wrapTujuan = document.getElementById("wrapDompetTujuan");
   var isBendahara = state.user && state.user.role === "bendahara";
+  var singlePjWallet = !isBendahara && state.dompet && state.dompet.length <= 1;
 
   if (jenis === "Pemasukan") {
     wrapSumber.classList.add("hidden");
-    wrapTujuan.classList.remove("hidden");
+    wrapTujuan.classList.toggle("hidden", singlePjWallet);
     if (!isBendahara && state.dompet[0]) {
       document.getElementById("trxDompetTujuan").value = state.dompet[0].nama_dompet;
     } else if (isBendahara) {
       document.getElementById("trxDompetTujuan").value = "Rekening Yayasan";
     }
   } else if (jenis === "Pengeluaran") {
-    wrapSumber.classList.remove("hidden");
+    wrapSumber.classList.toggle("hidden", singlePjWallet);
     wrapTujuan.classList.add("hidden");
-    if (isBendahara) {
+    if (!isBendahara && state.dompet[0]) {
+      document.getElementById("trxDompetSumber").value = state.dompet[0].nama_dompet;
+    } else if (isBendahara) {
       document.getElementById("trxDompetSumber").value = "Rekening Yayasan";
     }
   } else {
     // Mutasi / Setoran Kas
-    wrapSumber.classList.remove("hidden");
+    wrapSumber.classList.toggle("hidden", singlePjWallet);
     wrapTujuan.classList.remove("hidden");
-    if (!isBendahara) {
+    if (!isBendahara && state.dompet[0]) {
+      document.getElementById("trxDompetSumber").value = state.dompet[0].nama_dompet;
       document.getElementById("trxDompetTujuan").value = "Rekening Yayasan";
     }
   }
@@ -760,6 +766,44 @@ function pickDefaultWalletForUnit(unit) {
   return "Rekening Yayasan";
 }
 
+function getCategoriesForUnit(unit, jenis) {
+  if (jenis === "Mutasi") {
+    return ["Setoran Tunai ke Rekening", "Transfer Antar Rekening", "Drop Kas Operasional", "Lainnya"];
+  }
+  if (jenis === "Pemasukan") {
+    if (unit === "Rumah Tahfidz") return ["Donasi / Infaq", "Lainnya"];
+    if (unit === "PAUD") return ["SPP / Infaq PAUD", "Donasi / Infaq", "Lainnya"];
+    if (unit === "TPQ") return ["SPP / Infaq TPQ", "Donasi / Infaq", "Lainnya"];
+    if (unit === "PDAM Masjid") return ["Setoran PDAM Masjid", "Donasi / Infaq", "Lainnya"];
+    if (unit === "Ambulance") return ["Layanan Ambulance", "Donasi / Infaq", "Lainnya"];
+    if (unit === "Depot Air") {
+      return [
+        "Penjualan Galon Personal",
+        "Penjualan Galon Agen",
+        "Penjualan Air Masak (Jerigen)",
+        "Penjualan Galon Kecil",
+        "Gratis Pengisian Depot",
+        "Donasi / Infaq",
+        "Lainnya"
+      ];
+    }
+    return INCOME_CATEGORIES;
+  }
+  if (unit === "Rumah Tahfidz" || unit === "PAUD" || unit === "TPQ") {
+    return [
+      "Honor & SDM",
+      "Konsumsi & Kegiatan",
+      "Perlengkapan & Bahan",
+      "Kebersihan & Gedung",
+      "Listrik",
+      "Air / PDAM",
+      "Kajian & Dakwah",
+      "Lainnya"
+    ];
+  }
+  return EXPENSE_CATEGORIES;
+}
+
 function onUnitOrJenisChange() {
   var unit = document.getElementById("trxUnit").value;
   var wrapPen = document.getElementById("wrapPenerima");
@@ -768,10 +812,7 @@ function onUnitOrJenisChange() {
   var isBendahara = state.user && state.user.role === "bendahara";
 
   if (selKat) {
-    var listKat = [];
-    if (state.currentJenis === "Pemasukan") listKat = INCOME_CATEGORIES;
-    else if (state.currentJenis === "Pengeluaran") listKat = EXPENSE_CATEGORIES;
-    else listKat = ["Setoran Tunai ke Rekening", "Transfer Antar Rekening", "Drop Kas Operasional", "Lainnya"];
+    var listKat = getCategoriesForUnit(unit, state.currentJenis);
 
     selKat.innerHTML = "";
     listKat.forEach(function(c) {
