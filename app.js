@@ -719,10 +719,12 @@ function populateSelects() {
 }
 
 function setJenis(jenis) {
+  var hideMutasi = state.user && state.user.role !== "bendahara" && state.user.unit === "Rumah Tahfidz";
+  if (hideMutasi && jenis === "Mutasi") jenis = "Pemasukan";
   state.currentJenis = jenis;
   document.getElementById("optMasuk").className = "jenis-opt" + (jenis === "Pemasukan" ? " active-masuk" : "");
   document.getElementById("optKeluar").className = "jenis-opt" + (jenis === "Pengeluaran" ? " active-keluar" : "");
-  document.getElementById("optMutasi").className = "jenis-opt" + (jenis === "Mutasi" ? " active-mutasi" : "");
+  document.getElementById("optMutasi").className = "jenis-opt" + (jenis === "Mutasi" ? " active-mutasi" : "") + (hideMutasi ? " hidden" : "");
 
   var wrapSumber = document.getElementById("wrapDompetSumber");
   var wrapTujuan = document.getElementById("wrapDompetTujuan");
