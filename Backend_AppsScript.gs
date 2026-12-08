@@ -1055,8 +1055,9 @@ function doPost(e) {
       var dRows = sheetToObjects(SHEET_DOMPET);
       var ssDomUpd = SpreadsheetApp.getActiveSpreadsheet();
       var sDom = ssDomUpd.getSheetByName(SHEET_DOMPET);
+      var targetDomId = String(body.id || "").trim();
       for (var m = 0; m < dRows.length; m++) {
-        if (dRows[m].id === body.id) {
+        if (String(dRows[m].id || "").trim() === targetDomId) {
           var oldSaldo = Number(dRows[m].saldo_awal || 0);
           var newSaldo = Number(body.saldo_awal || 0);
           sDom.getRange(dRows[m]._row, 4).setValue(newSaldo);
@@ -1069,7 +1070,7 @@ function doPost(e) {
             "Saldo Awal " + dRows[m].nama_dompet + ": " + formatRupiahAudit(oldSaldo) + " -> " + formatRupiahAudit(newSaldo),
             "Dompet: " + dRows[m].nama_dompet + " | Unit Terkait: " + dRows[m].unit_terkait
           );
-          return jsonResponse({ ok: true });
+          return jsonResponse({ ok: true, saldo_awal: newSaldo });
         }
       }
       return jsonResponse({ ok: false, error: "Dompet tidak ditemukan." });

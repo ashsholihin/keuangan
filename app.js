@@ -1617,14 +1617,50 @@ async function handleAddDompet(e) {
   }
 }
 
-async function saveSaldoAwal(id) {
+function parseSaldoAwalInput(raw) {
+  var s = String(raw || "").trim().replace(/rp\.?\s*/gi, "").replace(/\s+/g, "");
+  if (!s) return NaN;
+  var sign = 1;
+  if (s.charAt(0) === "-") {
+    sign = -1;
+    s = s.slice(1);
+  }
+  if (!s) return NaN;
+  // Jika ada titik/koma pemisah ribuan (misal 10.362.000 atau 10,362,000), hapus pemisah ribuan
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) {
+    s = s.replace(/[.,]/g, "");
+  } else if (/^\d+[.,]\d{1,2}$/.test(s)) {
+    s = s.replace(",", ".");
+  } else {
+    s = s.replace(/[^\d]/g, "");
+  }
+  var n = Number(s);
+  return isNaN(n) ? NaN : sign * n;
+}
+
+async function saveSaldoAwal(id, btn) {
   var input = document.getElementById("saldoAwal-" + id);
+  var saldoVal = parseSaldoAwalInput(input ? input.value : "");
+  if (isNaN(saldoVal)) {
+    showToast("Masukkan angka saldo awal yang valid (ketik 0 jika nol).");
+    return;
+  }
+  var oldHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  }
   try {
-    await apiCall("updateSaldoAwal", { id: id, saldo_awal: Number(input.value || 0) });
-    showToast("Saldo awal diperbarui.");
+    await apiCall("updateSaldoAwal", { id: id, saldo_awal: saldoVal });
+    showToast("Saldo awal diperbarui menjadi " + formatRp(saldoVal) + ".");
     await loadDashboard();
   } catch (err) {
     showToast(err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml || "Simpan";
+    }
   }
 }
 
@@ -1665,8 +1701,8 @@ function renderSettings() {
       "<tr>" +
         '<td data-label="Nama Dompet"><strong>' + escapeHtml(d.nama_dompet) + "</strong></td>" +
         '<td data-label="Unit Terkait">' + escapeHtml(d.unit_terkait) + "</td>" +
-        '<td data-label="Saldo Awal (Rp)" class="cell-stack"><input type="number" inputmode="decimal" step="any" id="saldoAwal-' + escapeHtml(d.id) + '" value="' + Number(d.saldo_awal || 0) + '"></td>' +
-        '<td data-label="Simpan"><button class="btn btn-dark btn-sm" onclick="saveSaldoAwal(\'' + escapeHtml(d.id) + '\')">Simpan</button></td>' +
+        '<td data-label="Saldo Awal (Rp)" class="cell-stack"><input type="text" inputmode="numeric" id="saldoAwal-' + escapeHtml(d.id) + '" value="' + Number(d.saldo_awal || 0) + '"></td>' +
+        '<td data-label="Simpan"><button type="button" class="btn btn-dark btn-sm" onclick="saveSaldoAwal(\'' + escapeHtml(d.id) + '\', this)">Simpan</button></td>' +
       "</tr>";
   });
   document.getElementById("dompetSettingBody").innerHTML = dHtml;
