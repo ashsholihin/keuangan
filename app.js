@@ -325,6 +325,15 @@ function applyAppModeBranding() {
     if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab Rumah Tahfidz";
     if (appTitle) appTitle.textContent = "Kas Rumah Tahfidz";
     if (userInput) userInput.placeholder = "Masukkan username";
+  } else if (mode === "tpq") {
+    if (badge) {
+      badge.className = "brand-badge badge-teal";
+      badge.innerHTML = '<i class="fa-solid fa-book-open-reader"></i> TPQ Ash Shalihin';
+    }
+    if (title) title.textContent = "Kas TPQ";
+    if (sub) sub.textContent = "Aplikasi khusus Penanggung Jawab TPQ";
+    if (appTitle) appTitle.textContent = "Kas TPQ";
+    if (userInput) userInput.placeholder = "Masukkan username";
   } else if (window.YAYASAN_CONFIG && window.YAYASAN_CONFIG.NAMA_YAYASAN && appTitle) {
     appTitle.textContent = window.YAYASAN_CONFIG.NAMA_YAYASAN;
   }
@@ -343,6 +352,9 @@ function validateUserForAppMode(user) {
   }
   if (mode === "tahfidz" && user.unit !== "Rumah Tahfidz") {
     return "Aplikasi ini khusus akun PJ Rumah Tahfidz.";
+  }
+  if (mode === "tpq" && user.unit !== "TPQ") {
+    return "Aplikasi ini khusus akun PJ TPQ.";
   }
   return "";
 }
@@ -721,7 +733,7 @@ function populateSelects() {
 }
 
 function setJenis(jenis) {
-  var hideMutasi = state.user && state.user.role !== "bendahara" && state.user.unit === "Rumah Tahfidz";
+  var hideMutasi = state.user && state.user.role !== "bendahara" && (state.user.unit === "Rumah Tahfidz" || state.user.unit === "TPQ");
   if (hideMutasi && jenis === "Mutasi") jenis = "Pemasukan";
   state.currentJenis = jenis;
   document.getElementById("optMasuk").className = "jenis-opt" + (jenis === "Pemasukan" ? " active-masuk" : "");
