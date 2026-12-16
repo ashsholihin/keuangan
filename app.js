@@ -54,6 +54,7 @@ var state = {
   hasGeminiKey: false,
   importMode: "wa",
   laporanView: "keuangan",
+  ringkasanChart: null,
   initialTabSelected: false
 };
 
@@ -1321,6 +1322,101 @@ function renderRingkasan() {
         "</div>";
     }
   }
+
+  renderRingkasanChart();
+}
+
+function renderRingkasanChart() {
+  var canvas = document.getElementById("ringkasanBarChart");
+  var card = document.getElementById("ringkasanChartCard");
+  if (!canvas || !card) return;
+  if (typeof Chart === "undefined") {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+
+  var yearEl = document.getElementById("filterYearRingkasan");
+  var targetYear = (yearEl && yearEl.value) ? yearEl.value : todayISO().slice(0, 4);
+  var badgeEl = document.getElementById("ringkasanChartYearBadge");
+  if (badgeEl) badgeEl.textContent = "Tahun " + targetYear;
+
+  var inByMonth = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  var outByMonth = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  (state.transaksi || []).forEach(function(t) {
+    if (t.status === "Ditolak") return;
+    var tStr = String(t.tanggal || "");
+    if (tStr.slice(0, 4) !== targetYear) return;
+    var mIdx = Number(tStr.slice(5, 7)) - 1;
+    if (mIdx < 0 || mIdx > 11) return;
+    var nom = Number(t.nominal || 0);
+    if (t.jenis === "Pemasukan") inByMonth[mIdx] += nom;
+    else if (t.jenis === "Pengeluaran") outByMonth[mIdx] += nom;
+  });
+
+  if (state.ringkasanChart) {
+    state.ringkasanChart.destroy();
+    state.ringkasanChart = null;
+  }
+
+  var fmtCompactRp = function(val) {
+    var n = Number(val || 0);
+    if (n >= 1000000) return (n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1) + " jt";
+    if (n >= 1000) return Math.round(n / 1000) + " rb";
+    return String(n);
+  };
+
+  state.ringkasanChart = new Chart(canvas.getContext("2d"), {
+    type: "bar",
+    data: {
+      labels: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+      datasets: [
+        {
+          label: "Pemasukan",
+          data: inByMonth,
+          backgroundColor: "#10b981",
+          borderRadius: 4,
+          maxBarThickness: 22
+        },
+        {
+          label: "Pengeluaran",
+          data: outByMonth,
+          backgroundColor: "#ef4444",
+          borderRadius: 4,
+          maxBarThickness: 22
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: {
+          position: "top",
+          align: "end",
+          labels: { boxWidth: 12, usePointStyle: true, pointStyle: "circle", font: { size: 12 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              return (ctx.dataset.label || "") + ": " + formatRp(ctx.parsed.y || 0);
+            }
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: function(value) { return fmtCompactRp(value); },
+            font: { size: 11 }
+          }
+        }
+      }
+    }
+  });
 }
 
 function printRingkasanA4() {

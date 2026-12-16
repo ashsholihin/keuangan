@@ -1736,3 +1736,9 @@ th {
 .badge-log-del { background: #fee2e2; color: #991b1b; }
 .badge-log-verify { background: #fef3c7; color: #92400e; }
 .badge-log-setting { background: #f1f5f9; color: #334155; }
+
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 240px;
+}

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261208d">
+  <link rel="stylesheet" href="style.css?v=20261216a">
 </head>
 <body>
 
@@ -534,6 +534,16 @@
             <span id="walletTotalPill" class="badge badge-ok" style="font-size:12px;">Rp 0</span>
           </div>
           <div id="walletGridBody" class="wallet-grid"></div>
+        </div>
+
+        <div class="card no-print" id="ringkasanChartCard">
+          <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-chart-column text-blue"></i> Tren Arus Kas Bulanan</h2>
+            <span id="ringkasanChartYearBadge" style="font-size:12px; color:var(--muted);">Tahun 2026</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="ringkasanBarChart"></canvas>
+          </div>
         </div>
 
         <div class="card bendahara-only hidden" id="ringkasanUnitCard">
@@ -1397,7 +1407,8 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
-  <script src="config.js?v=20261208d"></script>
-  <script src="app.js?v=20261208d"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="config.js?v=20261216a"></script>
+  <script src="app.js?v=20261216a"></script>
 </body>
 </html>
