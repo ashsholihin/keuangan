@@ -55,6 +55,7 @@ var state = {
   importMode: "wa",
   laporanView: "keuangan",
   ringkasanChart: null,
+  ringkasanChartMode: "bulanan",
   initialTabSelected: false
 };
 
@@ -1326,6 +1327,15 @@ function renderRingkasan() {
   renderRingkasanChart();
 }
 
+function setRingkasanChartMode(mode) {
+  state.ringkasanChartMode = mode === "harian" ? "harian" : "bulanan";
+  var bBul = document.getElementById("btnChartBulanan");
+  var bHar = document.getElementById("btnChartHarian");
+  if (bBul) bBul.classList.toggle("active", state.ringkasanChartMode === "bulanan");
+  if (bHar) bHar.classList.toggle("active", state.ringkasanChartMode === "harian");
+  renderRingkasanChart();
+}
+
 function renderRingkasanChart() {
   var canvas = document.getElementById("ringkasanBarChart");
   var card = document.getElementById("ringkasanChartCard");
@@ -1337,22 +1347,60 @@ function renderRingkasanChart() {
   card.classList.remove("hidden");
 
   var yearEl = document.getElementById("filterYearRingkasan");
+  var monthEl = document.getElementById("filterMonthRingkasan");
   var targetYear = (yearEl && yearEl.value) ? yearEl.value : todayISO().slice(0, 4);
-  var badgeEl = document.getElementById("ringkasanChartYearBadge");
-  if (badgeEl) badgeEl.textContent = "Tahun " + targetYear;
+  var targetMonth = (monthEl && monthEl.value) ? monthEl.value : todayISO().slice(5, 7);
+  var isDaily = state.ringkasanChartMode === "harian";
 
-  var inByMonth = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  var outByMonth = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  (state.transaksi || []).forEach(function(t) {
-    if (t.status === "Ditolak") return;
-    var tStr = String(t.tanggal || "");
-    if (tStr.slice(0, 4) !== targetYear) return;
-    var mIdx = Number(tStr.slice(5, 7)) - 1;
-    if (mIdx < 0 || mIdx > 11) return;
-    var nom = Number(t.nominal || 0);
-    if (t.jenis === "Pemasukan") inByMonth[mIdx] += nom;
-    else if (t.jenis === "Pengeluaran") outByMonth[mIdx] += nom;
-  });
+  var shortMonths = {
+    "01": "Jan", "02": "Feb", "03": "Mar", "04": "Apr", "05": "Mei", "06": "Jun",
+    "07": "Jul", "08": "Agu", "09": "Sep", "10": "Okt", "11": "Nov", "12": "Des"
+  };
+
+  var badgeEl = document.getElementById("ringkasanChartYearBadge");
+  if (badgeEl) {
+    badgeEl.textContent = isDaily
+      ? ((shortMonths[targetMonth] || targetMonth) + " " + targetYear)
+      : ("Tahun " + targetYear);
+  }
+
+  var labels = [];
+  var inSeries = [];
+  var outSeries = [];
+
+  if (isDaily) {
+    var daysInMonth = new Date(Number(targetYear), Number(targetMonth), 0).getDate();
+    var ymPrefix = targetYear + "-" + targetMonth;
+    for (var day = 1; day <= daysInMonth; day++) {
+      labels.push(String(day));
+      inSeries.push(0);
+      outSeries.push(0);
+    }
+    (state.transaksi || []).forEach(function(t) {
+      if (t.status === "Ditolak") return;
+      var tStr = String(t.tanggal || "");
+      if (tStr.slice(0, 7) !== ymPrefix) return;
+      var dIdx = Number(tStr.slice(8, 10)) - 1;
+      if (dIdx < 0 || dIdx >= daysInMonth) return;
+      var nom = Number(t.nominal || 0);
+      if (t.jenis === "Pemasukan") inSeries[dIdx] += nom;
+      else if (t.jenis === "Pengeluaran") outSeries[dIdx] += nom;
+    });
+  } else {
+    labels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    inSeries = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    outSeries = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    (state.transaksi || []).forEach(function(t) {
+      if (t.status === "Ditolak") return;
+      var tStr = String(t.tanggal || "");
+      if (tStr.slice(0, 4) !== targetYear) return;
+      var mIdx = Number(tStr.slice(5, 7)) - 1;
+      if (mIdx < 0 || mIdx > 11) return;
+      var nom = Number(t.nominal || 0);
+      if (t.jenis === "Pemasukan") inSeries[mIdx] += nom;
+      else if (t.jenis === "Pengeluaran") outSeries[mIdx] += nom;
+    });
+  }
 
   if (state.ringkasanChart) {
     state.ringkasanChart.destroy();
@@ -1369,21 +1417,21 @@ function renderRingkasanChart() {
   state.ringkasanChart = new Chart(canvas.getContext("2d"), {
     type: "bar",
     data: {
-      labels: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+      labels: labels,
       datasets: [
         {
           label: "Pemasukan",
-          data: inByMonth,
+          data: inSeries,
           backgroundColor: "#10b981",
           borderRadius: 4,
-          maxBarThickness: 22
+          maxBarThickness: isDaily ? 14 : 22
         },
         {
           label: "Pengeluaran",
-          data: outByMonth,
+          data: outSeries,
           backgroundColor: "#ef4444",
           borderRadius: 4,
-          maxBarThickness: 22
+          maxBarThickness: isDaily ? 14 : 22
         }
       ]
     },
@@ -1399,6 +1447,13 @@ function renderRingkasanChart() {
         },
         tooltip: {
           callbacks: {
+            title: function(items) {
+              if (!items || !items.length) return "";
+              var lbl = items[0].label;
+              return isDaily
+                ? (lbl + " " + (shortMonths[targetMonth] || targetMonth) + " " + targetYear)
+                : (lbl + " " + targetYear);
+            },
             label: function(ctx) {
               return (ctx.dataset.label || "") + ": " + formatRp(ctx.parsed.y || 0);
             }
@@ -1406,7 +1461,7 @@ function renderRingkasanChart() {
         }
       },
       scales: {
-        x: { grid: { display: false } },
+        x: { grid: { display: false }, ticks: { font: { size: isDaily ? 10 : 11 } } },
         y: {
           beginAtZero: true,
           ticks: {

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=20261216a">
+  <link rel="stylesheet" href="style.css?v=20261216b">
 </head>
 <body>
 
@@ -538,8 +538,14 @@
 
         <div class="card no-print" id="ringkasanChartCard">
           <div class="card-header">
-            <h2 class="card-title"><i class="fa-solid fa-chart-column text-blue"></i> Tren Arus Kas Bulanan</h2>
-            <span id="ringkasanChartYearBadge" style="font-size:12px; color:var(--muted);">Tahun 2026</span>
+            <h2 class="card-title"><i class="fa-solid fa-chart-column text-blue"></i> <span id="ringkasanChartTitle">Tren Arus Kas</span></h2>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="chart-mode-switch" role="group" aria-label="Mode Grafik">
+                <button type="button" id="btnChartBulanan" class="chart-mode-btn active" onclick="setRingkasanChartMode('bulanan')">Bulanan</button>
+                <button type="button" id="btnChartHarian" class="chart-mode-btn" onclick="setRingkasanChartMode('harian')">Harian</button>
+              </div>
+              <span id="ringkasanChartYearBadge" style="font-size:12px; color:var(--muted);">Tahun 2026</span>
+            </div>
           </div>
           <div class="chart-wrap">
             <canvas id="ringkasanBarChart"></canvas>
@@ -1408,7 +1414,7 @@
 
   <script>window.APP_MODE = window.APP_MODE || "";</script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script src="config.js?v=20261216a"></script>
-  <script src="app.js?v=20261216a"></script>
+  <script src="config.js?v=20261216b"></script>
+  <script src="app.js?v=20261216b"></script>
 </body>
 </html>
